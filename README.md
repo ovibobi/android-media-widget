@@ -42,10 +42,17 @@ app/src/main/res/
    media controls in the notification shade; it works with any player, not a fixed list of apps.
 2. **Tracking** — `MediaSessionRepository` keeps callbacks on all active controllers
    (`onMetadataChanged`, `onPlaybackStateChanged`, `onSessionDestroyed`), picks the session to
-   mirror (playing sessions first, then the most recently active one) and publishes a
-   `NowPlayingState` via a `StateFlow`. Playback position is extrapolated once per second while a
-   track is playing so the progress bar and elapsed time advance; duration comes from the
-   player's metadata.
+   mirror (playing sessions first, then the most recently active one) and publishes two
+   `StateFlow`s:
+   - `state` — the full `NowPlayingState` (updated on every media event; used by the app shell,
+     which advances the playback position locally every 500 ms while playing).
+   - `widgetState` — re-emits only when something the widget renders changes (track, artist,
+     artwork, play state, available controls, session, access) or when the position jumps away
+     from where the widget expects it (a seek or track restart). Ordinary one-second playback
+     progress is deliberately filtered out, so the widget is **not** refreshed every second while
+     a track plays.
+   Playback position is estimated from the player's `PlaybackState` (reported position + elapsed
+   time × speed using `lastPositionUpdateTime`); duration comes from the player's metadata.
 3. **Artwork** — album art is taken from `METADATA_KEY_ART` / `METADATA_KEY_ALBUM_ART` (downscaled
    to 192 px for the widget) or, when only a URI is published, loaded from
    `METADATA_KEY_ART_URI` / `METADATA_KEY_ALBUM_ART_URI` (content thumbnails with a stream
@@ -57,8 +64,21 @@ app/src/main/res/
    Tapping the widget body opens the player that owns the session.
 5. **Rendering** — `MediaWidget.provideGlance` exposes the repository `StateFlow` to the Glance
    composition (`collectAsState`), and `MediaWidgetApplication` also calls
-   `MediaWidget().updateAll()` on state changes so widgets refresh even after the app process
-   (and its Glance session) was restarted.
+   `MediaWidget().updateAll()` whenever `widgetState` changes so widgets refresh even after the
+   app process (and its Glance session) was restarted. While a track plays, the widget's
+   `elapsed / duration` text ticks by itself inside a native `Chronometer` embedded with Glance's
+   `AndroidRemoteViews`, so no RemoteViews updates are needed between events.
+
+### Why the widget is event-driven (HyperOS / MIUI blink fix)
+
+An earlier version ticked the repository state once per second so a Glance
+`LinearProgressIndicator` and the elapsed time advanced. On Pixel Launcher those updates are
+applied in place, but on HyperOS every RemoteViews update re-inflates the widget: the whole
+widget disappeared for a few frames and its elements jumped back into place about once per
+second while music played. The widget now updates only on real media events (track change,
+play/pause, seek, skip, session/access change); the elapsed clock is rendered by a `Chronometer`
+in `res/layout/widget_elapsed_time.xml`, which ticks in the launcher process without any update
+from the app. The smooth progress bar lives only in the app's own "Now playing" card.
 
 ## Current behavior
 
@@ -68,8 +88,10 @@ app/src/main/res/
   - Access granted, nothing playing → card "Nothing playing — Start a track in Spotify, YouTube
     Music, Tidal or any player".
   - Active session → dark 4x2 card with album art, title, artist, previous / play-pause / next
-    buttons, progress bar and `elapsed / duration` text. The widget can be resized (4x2 default,
-    250×110 dp minimum), and the layout stretches to the launcher-provided size.
+    buttons and a self-ticking `elapsed / duration` text. The widget can be resized (4x2 default,
+    250×110 dp minimum), and the layout stretches to the launcher-provided size. It is redrawn
+    only when the track, artwork, play state, available controls or geometry change — not once
+    per second while playing.
 - **App shell**: shows notification-access state (with a button to open the system notification
   access settings) and a live "Now playing" card with the same controls, plus the instructions and
   pin button for adding the widget.
@@ -78,8 +100,9 @@ app/src/main/res/
 
 ## Known limitations / next steps
 
-1. **Seeking** — progress is display-only; tapping the progress bar to seek is not implemented yet
-   (the repository transport calls can be extended with `seekTo`).
+1. **Seeking** — progress is display-only in the app shell (the widget no longer draws a moving
+   progress bar); tapping to seek is not implemented yet (the transport calls can be extended
+   with `seekTo`).
 2. **Session selection** — the widget mirrors one session at a time (playing, else most recently
    changed). It does not show a picker when several players have active paused sessions.
 3. **Artwork URIs** to another app's private content provider may be unreadable without that
@@ -132,8 +155,9 @@ in-app **Add widget to home screen** button).
 
 ## Tests
 
-- `app/src/test/.../media/NowPlayingStateTest.kt` – local JUnit tests for progress/time formatting
-  and active-session selection (playing first, then most recently active, ignoring empty sessions).
+- `app/src/test/.../media/NowPlayingStateTest.kt` – local JUnit tests for progress/time formatting,
+  live-position extrapolation, widget-state update gating (no redraw for ordinary progress, redraw
+  for visible changes and seeks) and active-session selection.
 - `app/src/androidTest/.../media/MediaSessionRepositoryTest.kt` – end-to-end instrumented test
   that grants notification access via adb shell, creates a real `MediaSession` with metadata,
   artwork and duration, and verifies the repository mirrors it and forwards pause/play/next/previous

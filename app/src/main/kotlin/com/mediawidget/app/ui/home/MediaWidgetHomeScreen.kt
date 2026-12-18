@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,9 +32,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,8 +51,11 @@ import com.mediawidget.app.R
 import com.mediawidget.app.media.MediaSessionRepository
 import com.mediawidget.app.media.NowPlayingState
 import com.mediawidget.app.media.formatTime
+import com.mediawidget.app.media.livePositionMs
+import com.mediawidget.app.media.progressFraction
 import com.mediawidget.app.ui.theme.MediaWidgetTheme
 import com.mediawidget.app.widget.MediaWidgetReceiver
+import kotlinx.coroutines.delay
 
 /**
  * App shell: shows the notification-access state and the currently mirrored media session, and
@@ -163,6 +170,29 @@ private fun MediaStatusCard(state: NowPlayingState, onManageAccess: () -> Unit) 
 @Composable
 private fun NowPlayingDetails(state: NowPlayingState) {
   val playerName = state.appLabel ?: stringResource(R.string.home_unknown_player)
+  // The repository only publishes on media events, so the app shell advances the playback
+  // position locally while a track is playing (the widget uses its own self-ticking Chronometer).
+  val anchorElapsedAtMs = remember(
+    state.packageName,
+    state.title,
+    state.isPlaying,
+    state.positionMs,
+    state.durationMs,
+  ) {
+    SystemClock.elapsedRealtime()
+  }
+  var tickElapsedAtMs by remember { mutableLongStateOf(anchorElapsedAtMs) }
+  LaunchedEffect(state.isPlaying, anchorElapsedAtMs) {
+    tickElapsedAtMs = anchorElapsedAtMs
+    while (state.isPlaying) {
+      delay(500L)
+      tickElapsedAtMs = SystemClock.elapsedRealtime()
+    }
+  }
+  val positionMs = livePositionMs(
+    state = state,
+    elapsedSinceStateMs = (tickElapsedAtMs - anchorElapsedAtMs).coerceAtLeast(0L),
+  )
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Text(
       text = state.title ?: stringResource(R.string.widget_unknown_title),
@@ -185,7 +215,7 @@ private fun NowPlayingDetails(state: NowPlayingState) {
       style = MaterialTheme.typography.labelMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    val progress = state.progress
+    val progress = progressFraction(positionMs, state.durationMs)
     if (progress != null) {
       Box(
         modifier = Modifier
@@ -202,7 +232,7 @@ private fun NowPlayingDetails(state: NowPlayingState) {
         )
       }
       Text(
-        text = "${formatTime(state.positionMs)} / ${formatTime(state.durationMs)}",
+        text = "${formatTime(positionMs)} / ${formatTime(state.durationMs)}",
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )

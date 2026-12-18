@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Elapsed time + track duration. The Chronometer ticks by itself inside the launcher process, so
+    the widget does not have to be re-rendered every second while a track is playing. The total
+    duration is a separate TextView because some launchers (e.g. HyperOS) do not apply Chronometer's
+    format string reliably.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal">
+
+    <Chronometer
+        android:id="@+id/widget_chronometer"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:includeFontPadding="false"
+        android:textColor="#B0B0C0"
+        android:textSize="10sp" />
+
+    <TextView
+        android:id="@+id/widget_elapsed_total"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:includeFontPadding="false"
+        android:textColor="#B0B0C0"
+        android:textSize="10sp" />
+</LinearLayout>

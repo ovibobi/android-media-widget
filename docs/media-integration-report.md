@@ -1,4 +1,4 @@
-﻿# Media Widget â€” live media integration report
+# Media Widget â€” live media integration report
 
 Date: 2026-12-18
 Workspace: `<workspace>`
@@ -108,3 +108,64 @@ Notes:
 3. Optional: session picker when several players have paused active sessions.
 4. Optional: widget-picker preview layout, widget configuration activity, and AGP upgrade when
    the official template moves to an AGP tested against compile SDK 37.
+
+## Follow-up: widget blinking while playing (2026-12-18)
+
+### Reported problem
+
+While music was playing, the whole widget visibly refreshed about once per second and its
+elements jumped into place.
+
+### Reproduction
+
+- **Emulator (Pixel Launcher, API 36)**: recorded 10 s of the home screen while a test
+  `MediaSession` played and analyzed every frame. The launcher applied each update in place: the
+  largest frame-to-frame change in the widget area was 0.068 %, limited to the seconds digit and
+  the progress-bar tip. No full-widget redraw was visible on Pixel Launcher.
+- **Phone (Xiaomi, HyperOS, Android 17)**: muted media volume, resumed YouTube Music from the
+  widget, recorded 12 s of the home screen with `screenrecord`, then paused playback and restored
+  the volume. Frame analysis showed 9 refresh events in 10 s where the **entire widget area
+  changed** (up to 74 % / 62 % of the widget region changed, then ~16 % / 11 % on the way back).
+  A contact sheet of one event (frames 88–97) shows the widget completely **gone for 2–3 frames**
+  (wallpaper visible) and then re-inflated — the jump reported by the owner.
+
+Root cause: the repository emitted a new state every second from a local position ticker (to
+advance the Glance `LinearProgressIndicator` and `elapsed / duration` text). Each state change
+triggered a Glance recomposition and a full RemoteViews update; HyperOS re-inflates the widget on
+every update, while Pixel Launcher reapplies in place.
+
+### Fix
+
+1. **No more timer-driven widget updates.** `MediaSessionRepository` no longer ticks. Position is
+   estimated from the player's `PlaybackState` (`position + elapsed × speed` using
+   `lastPositionUpdateTime`). The repository publishes `state` (every media event, for the app
+   shell) and `widgetState`, which only re-emits when something the widget renders changes
+   (title, artist, artwork, play state, available controls, session, access, duration) or when
+   the position jumps away from the expected value by > 2 s (seek / track restart). Pure logic
+   lives in `shouldPublishWidgetState()` and is unit-tested.
+2. **Self-ticking elapsed time.** The widget's `elapsed / duration` text is now a native
+   `Chronometer` (plus a `TextView` for ` / duration` because HyperOS ignores Chronometer's
+   format string) embedded into the Glance layout with `AndroidRemoteViews`
+   (`res/layout/widget_elapsed_time.xml`). It ticks inside the launcher process, so no RemoteViews
+   update is sent while a track plays.
+3. **Progress bar moved to the app shell.** The Glance `LinearProgressIndicator` was removed from
+   the widget (it cannot advance without periodic updates on HyperOS). The app's "Now playing"
+   card still shows a live progress bar and `m:ss / m:ss`, ticking locally every 500 ms via
+   `livePositionMs()`.
+4. `MediaWidgetApplication` now collects `widgetState` (instead of `state`) for its `updateAll()`
+   refresh, and the widget composition collects `widgetState` as well.
+
+### Verification after the fix
+
+| Check | Result |
+| --- | --- |
+| Unit tests | `NowPlayingStateTest`: 12 tests, 0 failures (adds `formatClockTime`, `livePositionMs`, `shouldPublishWidgetState` cases: ordinary progress does not republish; track change / play state / seek / new session do) |
+| Instrumented tests (emulator API 36) | `connectedDebugAndroidTest`: 2 tests, 0 failures, 0 skipped (`MediaSessionRepositoryTest.activeSession_isMirroredAndControlled`, `MediaWidgetHomeScreenTest.headline_andWidgetSetupSteps_areShown`) |
+| Emulator recording, fixed build | 10 s while playing: 0 transitions with > 1 % changed pixels; only tiny 1 Hz changes at the clock text (`bbox=(163,212)-(170,222)`), i.e. the Chronometer ticking itself; widget screenshot shows `01:03 / 04:00` |
+| Phone recording, fixed build (HyperOS) | Muted media, resumed YouTube Music from the widget, recorded 12 s, paused and restored volume: 0 transitions with > 1 % changed pixels (previously 9 events up to 74 %); only the clock text changes once per second (`bbox=(156,188)-(163,198)`); the single widget update at playback start is from the play-state change. Contact sheet frames 15/100/200/330 show `01:04`, `01:07`, `01:10`, `01:14` / `04:52` with the widget fully stable |
+| Phone widget layout | Shows album art, title, artist, controls and `01:02 / 04:52`; initial Chronometer-only format was fixed by adding the separate duration `TextView` |
+
+Trade-off: the widget no longer draws a moving progress bar, only a self-ticking elapsed/total
+time. Restoring a bar on the widget would require either periodic updates (brings the HyperOS
+blink back) or replacing the Glance widget with a classic RemoteViews provider using
+`partiallyUpdateAppWidget` (leaves the Glance-based widget architecture).

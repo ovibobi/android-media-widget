@@ -18,33 +18,35 @@ import android.util.Size
 import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.max
 
 /**
  * Tracks the phone's active media sessions — the same sessions Android shows as media controls in
- * the notification shade — and exposes the one the widget should mirror as [state].
+ * the notification shade — and exposes the one the widget should mirror.
  *
  * Access to other apps' sessions comes from [MediaNotificationListener]: once the user grants
  * notification access, [MediaSessionManager.getActiveSessions] returns a [MediaController] for
  * every player that currently exposes a media session (Spotify, YouTube Music, Tidal, ...).
- * [MediaSessionRepository] registers callbacks on those controllers, turns their metadata and
- * playback state into [NowPlayingState], forwards transport controls and ticks the playback
- * position while a track is playing so the widget's progress bar advances.
+ *
+ * Two flows are published:
+ * - [state]: full snapshot, updated on every media session event; used by the app shell, which
+ *   animates the playback position locally.
+ * - [widgetState]: only re-emits when something the widget actually renders changes (track,
+ *   artwork, play state, controls, session, access) or when the playback position jumps (seek /
+ *   restart). The widget does NOT get refreshed once per second while a track plays — the elapsed
+ *   time on the widget ticks by itself inside a native Chronometer. This avoids the full widget
+ *   re-inflation (blink / elements jumping) some launchers such as HyperOS perform on every
+ *   RemoteViews update.
  */
 object MediaSessionRepository {
   private const val TAG = "MediaSessionRepo"
   private const val ARTWORK_MAX_SIZE_PX = 192
-  private const val PROGRESS_TICK_MS = 1_000L
-  private const val POSITION_JUMP_THRESHOLD_MS = 500L
+  private const val POSITION_RESYNC_TOLERANCE_MS = 2_000L
 
   private val mainHandler = Handler(Looper.getMainLooper())
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -52,18 +54,16 @@ object MediaSessionRepository {
   private val _state = MutableStateFlow(NowPlayingState())
   val state: StateFlow<NowPlayingState> = _state.asStateFlow()
 
+  private val _widgetState = MutableStateFlow(NowPlayingState())
+  val widgetState: StateFlow<NowPlayingState> = _widgetState.asStateFlow()
+
   private var appContext: Context? = null
 
   // Everything below is guarded by `synchronized(this)`.
   private val trackedControllers = mutableListOf<TrackedController>()
   private var sessionsListenerRegistered = false
   private var selectedController: MediaController? = null
-  private var lastPlaybackStateCode: Int = PlaybackState.STATE_NONE
-  private var lastReportedPositionMs: Long = 0L
-  private var positionBaselineMs: Long = 0L
-  private var positionBaselineAtMs: Long = 0L
-  private var playbackSpeed: Float = 1f
-  private var tickerJob: Job? = null
+  private var widgetStateBaseAtMs: Long = 0L
   private var artworkSourceKey: String? = null
   private var selectedArtwork: Bitmap? = null
   private var artworkRequestId: Int = 0
@@ -241,7 +241,8 @@ object MediaSessionRepository {
     val listenerEnabled = hasNotificationAccess(app)
     if (!listenerEnabled || trackedControllers.isEmpty()) {
       clearSelectionLocked()
-      _state.value = NowPlayingState(listenerEnabled = listenerEnabled)
+      val empty = NowPlayingState(listenerEnabled = listenerEnabled)
+      updateStatesLocked(empty, SystemClock.elapsedRealtime())
       return
     }
 
@@ -257,7 +258,7 @@ object MediaSessionRepository {
     val index = pickActiveSessionIndex(candidates)
     if (index == null) {
       clearSelectionLocked()
-      _state.value = NowPlayingState(listenerEnabled = true)
+      updateStatesLocked(NowPlayingState(listenerEnabled = true), SystemClock.elapsedRealtime())
       return
     }
 
@@ -268,37 +269,14 @@ object MediaSessionRepository {
 
     if (selectedController !== controller) {
       selectedController = controller
-      lastPlaybackStateCode = PlaybackState.STATE_NONE
-      lastReportedPositionMs = 0L
-      positionBaselineMs = 0L
-      positionBaselineAtMs = now
       artworkSourceKey = null
       selectedArtwork = null
       artworkRequestId++
-      stopTickerLocked()
     }
 
     val playbackStateCode = playbackState?.state ?: PlaybackState.STATE_NONE
-    val reportedPositionMs = playbackState?.position ?: 0L
     val durationMs = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0L } ?: 0L
-    val speed = playbackState?.playbackSpeed?.takeIf { it > 0f } ?: 1f
-
-    if (playbackStateCode != lastPlaybackStateCode ||
-      abs(reportedPositionMs - lastReportedPositionMs) > POSITION_JUMP_THRESHOLD_MS
-    ) {
-      positionBaselineMs = reportedPositionMs
-      positionBaselineAtMs = now
-    }
-    playbackSpeed = speed
-    lastPlaybackStateCode = playbackStateCode
-    lastReportedPositionMs = reportedPositionMs
-
-    val isPlaying = isActivePlaybackState(playbackStateCode)
-    val positionMs = if (playbackStateCode == PlaybackState.STATE_PLAYING) {
-      extrapolatedPositionLocked(now, durationMs)
-    } else {
-      reportedPositionMs.coerceAtLeast(0L)
-    }
+    val positionMs = estimatePositionMs(playbackState, now, durationMs)
 
     val actions = playbackState?.actions ?: 0L
     val canTogglePlayPause = actions == 0L ||
@@ -321,13 +299,7 @@ object MediaSessionRepository {
 
     updateArtworkLocked(app, packageName, metadata, title, artist, album)
 
-    if (playbackStateCode == PlaybackState.STATE_PLAYING && durationMs > 0L) {
-      if (tickerJob?.isActive != true) startTickerLocked(controller)
-    } else {
-      stopTickerLocked()
-    }
-
-    _state.value = NowPlayingState(
+    val newState = NowPlayingState(
       listenerEnabled = true,
       hasSession = true,
       packageName = packageName,
@@ -336,7 +308,7 @@ object MediaSessionRepository {
       title = title,
       artist = artist,
       album = album,
-      isPlaying = isPlaying,
+      isPlaying = isActivePlaybackState(playbackStateCode),
       positionMs = positionMs,
       durationMs = durationMs,
       canTogglePlayPause = canTogglePlayPause,
@@ -344,6 +316,47 @@ object MediaSessionRepository {
       canSkipPrevious = canSkipPrevious,
       artwork = selectedArtwork,
     )
+    updateStatesLocked(newState, now)
+  }
+
+  /**
+   * Publishes [newState] to the app flow and, only when something the widget renders changed (or
+   * the position jumped), to the widget flow.
+   */
+  private fun updateStatesLocked(newState: NowPlayingState, nowElapsedMs: Long) {
+    _state.value = newState
+    val previousWidgetState = _widgetState.value
+    val elapsedSinceWidgetUpdate = (nowElapsedMs - widgetStateBaseAtMs).coerceAtLeast(0L)
+    val expectedPositionMs = if (previousWidgetState.isPlaying) {
+      previousWidgetState.positionMs + elapsedSinceWidgetUpdate
+    } else {
+      previousWidgetState.positionMs
+    }
+    if (shouldPublishWidgetState(
+        previous = previousWidgetState,
+        next = newState,
+        expectedPositionMs = expectedPositionMs,
+        positionToleranceMs = POSITION_RESYNC_TOLERANCE_MS,
+      )
+    ) {
+      _widgetState.value = newState
+      widgetStateBaseAtMs = nowElapsedMs
+    }
+  }
+
+  /** Estimates the position at [nowElapsedMs] from the player's last reported position and speed. */
+  private fun estimatePositionMs(playbackState: PlaybackState?, nowElapsedMs: Long, durationMs: Long): Long {
+    if (playbackState == null) return 0L
+    val reported = playbackState.position.coerceAtLeast(0L)
+    val position = if (playbackState.state == PlaybackState.STATE_PLAYING) {
+      val speed = playbackState.playbackSpeed.takeIf { it > 0f } ?: 1f
+      val updatedAt = playbackState.lastPositionUpdateTime
+      val elapsed = if (updatedAt > 0L) (nowElapsedMs - updatedAt).coerceAtLeast(0L) else 0L
+      reported + (elapsed * speed).toLong()
+    } else {
+      reported
+    }
+    return if (durationMs > 0L) position.coerceIn(0L, durationMs) else position
   }
 
   private fun updateArtworkLocked(
@@ -383,7 +396,11 @@ object MediaSessionRepository {
       if (requestId != artworkRequestId || sourceKey != artworkSourceKey) return
       selectedArtwork = bitmap
       if (bitmap != null) {
+        // Artwork arrived asynchronously: refresh both flows with the loaded bitmap.
+        val now = SystemClock.elapsedRealtime()
         _state.value = _state.value.copy(artwork = bitmap)
+        _widgetState.value = _widgetState.value.copy(artwork = bitmap)
+        widgetStateBaseAtMs = now
       }
     }
   }
@@ -421,49 +438,11 @@ object MediaSessionRepository {
     }.getOrNull()
   }
 
-  private fun startTickerLocked(controller: MediaController) {
-    stopTickerLocked()
-    tickerJob = scope.launch {
-      while (isActive) {
-        delay(PROGRESS_TICK_MS)
-        synchronized(this@MediaSessionRepository) {
-          if (selectedController !== controller) return@synchronized
-          val app = appContext ?: return@synchronized
-          if (!hasNotificationAccess(app)) return@synchronized
-          val current = _state.value
-          if (!current.hasSession || !current.isPlaying) return@synchronized
-          val now = SystemClock.elapsedRealtime()
-          val newPosition = extrapolatedPositionLocked(now, current.durationMs)
-          if (newPosition != current.positionMs) {
-            _state.value = current.copy(positionMs = newPosition)
-          }
-        }
-      }
-    }
-  }
-
-  private fun stopTickerLocked() {
-    tickerJob?.cancel()
-    tickerJob = null
-  }
-
-  private fun extrapolatedPositionLocked(now: Long, durationMs: Long): Long {
-    val elapsed = (now - positionBaselineAtMs).coerceAtLeast(0L)
-    val position = positionBaselineMs + (elapsed * playbackSpeed).toLong()
-    return if (durationMs > 0L) position.coerceIn(0L, durationMs) else position.coerceAtLeast(0L)
-  }
-
   private fun clearSelectionLocked() {
     selectedController = null
-    lastPlaybackStateCode = PlaybackState.STATE_NONE
-    lastReportedPositionMs = 0L
-    positionBaselineMs = 0L
-    positionBaselineAtMs = 0L
-    playbackSpeed = 1f
     artworkSourceKey = null
     selectedArtwork = null
     artworkRequestId++
-    stopTickerLocked()
   }
 
   private fun clearTrackingLocked() {

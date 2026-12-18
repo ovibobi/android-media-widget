@@ -1,22 +1,27 @@
 package com.mediawidget.app.widget
 
 import android.content.Context
+import android.os.SystemClock
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
+import androidx.glance.ExperimentalGlanceApi
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.action.Action
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
@@ -29,7 +34,6 @@ import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
@@ -41,14 +45,13 @@ import com.mediawidget.app.MainActivity
 import com.mediawidget.app.R
 import com.mediawidget.app.media.MediaSessionRepository
 import com.mediawidget.app.media.NowPlayingState
-import com.mediawidget.app.media.formatTime
+import com.mediawidget.app.media.formatClockTime
 
 private val WidgetBackground = Color(0xFF14141B)
 private val ArtworkBackground = Color(0xFF2B2B3A)
 private val ControlBackground = Color(0xFF2A2A35)
 private val DisabledControlBackground = Color(0xFF20202A)
 private val Accent = Color(0xFF7C5CFF)
-private val TrackColor = Color(0xFF2E2E3A)
 private val TitleColor = Color(0xFFF5F5FA)
 private val ArtistColor = Color(0xFFB0B0C0)
 private val EnabledIconColor = Color(0xFFFFFFFF)
@@ -72,12 +75,15 @@ private data class MediaWidgetStrings(
 /**
  * Home-screen media widget built with Jetpack Glance.
  *
- * The widget mirrors the phone's active media session (see [MediaSessionRepository]), which is
- * the same session Android exposes as the media controls in the notification shade. That covers
- * any app that publishes a media session: Spotify, YouTube Music, Tidal, podcasts, browsers, ...
+ * The widget mirrors the phone's active media session (see [MediaSessionRepository]) — the same
+ * session Android exposes as the media controls in the notification shade — so it works with any
+ * player that publishes a media session (YouTube Music, Tidal, Spotify, podcasts, browsers, ...).
  *
- * Tapping the body opens the player that owns the session (or the app itself when nothing is
- * playing); the buttons send play/pause, previous and next to that player.
+ * The widget only redraws when something it shows actually changes (track, artwork, play/pause,
+ * available controls, session). While a track plays, the elapsed-time text ticks by itself inside
+ * a native Chronometer embedded via [AndroidRemoteViews]; the widget is not updated once per
+ * second, which avoids the full re-inflation (blink / jumping elements) launchers such as HyperOS
+ * perform on every RemoteViews update.
  */
 class MediaWidget : GlanceAppWidget() {
   // Render at the exact size the launcher gives the widget so it stretches when resized.
@@ -100,7 +106,7 @@ class MediaWidget : GlanceAppWidget() {
       nothingPlayingBody = context.getString(R.string.widget_nothing_playing_body),
     )
     provideContent {
-      val state by MediaSessionRepository.state.collectAsState()
+      val state by MediaSessionRepository.widgetState.collectAsState()
       MediaWidgetContent(state = state, strings = strings)
     }
   }
@@ -201,28 +207,31 @@ private fun MediaWidgetContent(state: NowPlayingState, strings: MediaWidgetStrin
           onClick = actionRunCallback<NextTrackAction>(),
         )
       }
-      val progress = state.progress
-      if (progress != null) {
+      if (state.durationMs > 0L) {
         Spacer(GlanceModifier.size(6.dp))
-        LinearProgressIndicator(
-          progress,
-          GlanceModifier.fillMaxWidth(),
-          ColorProvider(Accent),
-          ColorProvider(TrackColor),
-        )
-        Spacer(GlanceModifier.size(2.dp))
-        Text(
-          text = "${formatTime(state.positionMs)} / ${formatTime(state.durationMs)}",
-          maxLines = 1,
-          style = TextStyle(
-            color = ColorProvider(ArtistColor),
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Normal,
-          ),
-        )
+        ElapsedTimeText(state)
       }
     }
   }
+}
+
+/**
+ * Self-ticking `elapsed / duration` text. A native [android.widget.Chronometer] embedded through
+ * [AndroidRemoteViews] advances its own text inside the launcher process, so the widget does not
+ * need a RemoteViews update every second while a track is playing.
+ */
+@OptIn(ExperimentalGlanceApi::class)
+@Composable
+private fun ElapsedTimeText(state: NowPlayingState) {
+  val context = LocalContext.current
+  val elapsedTime = remember(state.packageName, state.title, state.isPlaying, state.positionMs, state.durationMs) {
+    val baseElapsedRealtimeMs = SystemClock.elapsedRealtime() - state.positionMs.coerceAtLeast(0L)
+    RemoteViews(context.packageName, R.layout.widget_elapsed_time).apply {
+      setChronometer(R.id.widget_chronometer, baseElapsedRealtimeMs, null, state.isPlaying)
+      setTextViewText(R.id.widget_elapsed_total, " / " + formatClockTime(state.durationMs))
+    }
+  }
+  AndroidRemoteViews(remoteViews = elapsedTime)
 }
 
 @Composable
