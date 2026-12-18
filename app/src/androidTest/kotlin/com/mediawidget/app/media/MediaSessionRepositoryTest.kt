@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.max
+import kotlin.math.roundToInt
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -197,6 +198,43 @@ class MediaSessionRepositoryTest {
         MediaSessionRepository.state.value.artwork?.let { it.width == 96 && it.height == 192 } == true
       },
     )
+  }
+
+  @Test
+  fun appBadge_isRenderedForPlayingPackage() {
+    val mediaSession = MediaSession(context, "media-widget-badge-test")
+    session = mediaSession
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    instrumentation.runOnMainSync {
+      mediaSession.setMetadata(
+        metadata("Badge Track", "Badge Artist", Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)),
+      )
+      mediaSession.setPlaybackState(state(PlaybackState.STATE_PLAYING, 0L))
+      mediaSession.isActive = true
+    }
+    instrumentation.waitForIdleSync()
+    MediaSessionRepository.refresh(context)
+
+    assertTrue(
+      "App badge bitmap was not generated",
+      waitUntil(5_000) {
+        MediaSessionRepository.state.value.title == "Badge Track" &&
+          MediaSessionRepository.state.value.appBadge != null
+      },
+    )
+    val badge = MediaSessionRepository.state.value.appBadge!!
+    val density = context.resources.displayMetrics.density
+    val glyph = (22f * density).roundToInt().coerceAtLeast(16)
+    val pad = (6f * density).roundToInt().coerceAtLeast(2)
+    assertEquals(glyph + pad * 2, badge.width)
+    assertEquals(glyph + pad * 2, badge.height)
+    var visiblePixels = 0
+    for (y in 0 until badge.height step 2) {
+      for (x in 0 until badge.width step 2) {
+        if (badge.getPixel(x, y) != 0) visiblePixels++
+      }
+    }
+    assertTrue("App badge bitmap is empty", visiblePixels > 0)
   }
 
   private fun metadata(title: String, artist: String, artwork: Bitmap): MediaMetadata =

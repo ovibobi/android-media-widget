@@ -10,17 +10,19 @@ progress, and its buttons send play/pause, previous and next to the active playe
 
 ## Screenshots
 
-Real captures from the phone, mirroring whichever player is active (Tidal while playing on the
-left, YouTube Music while paused on the right):
+Real captures from the phone (Tidal on a white album cover — playing on the left, paused on the
+right). The small monochrome glyph in the corner of the artwork is the playing app's own icon
+(Tidal's diamonds):
 
-| Playing (Tidal) | Paused (YouTube Music) |
+| Playing (Tidal) | Paused (Tidal) |
 | --- | --- |
-| ![Media Widget playing: "Mare Nero" by carbeau](docs/screenshots/widget-playing.png) | ![Media Widget paused: "Faded from the Winter" by Iron & Wine](docs/screenshots/widget-paused.png) |
+| ![Media Widget playing: "Are You OK?" by Camilla Sparksss](docs/screenshots/widget-playing.png) | ![Media Widget paused: "Are You OK?" by Camilla Sparksss](docs/screenshots/widget-paused.png) |
 
-The one-row (4×1) widget shows full-bleed album artwork, title and artist, previous / play-pause /
-next buttons, a right-aligned `elapsed / duration` clock and a progress bar spanning the full
-content width underneath the text and the buttons. While a track plays, the clock and progress bar
-advance in place every second without redrawing the rest of the widget.
+The one-row (4×1) widget shows full-bleed album artwork with the playing app's monochrome badge in
+the bottom-right corner, title and artist, previous / play-pause / next buttons, a right-aligned
+`elapsed / duration` clock and a progress bar spanning the full content width underneath the text
+and the buttons. While a track plays, the clock and progress bar advance in place every second
+without redrawing the rest of the widget.
 
 ## What is in the project
 
@@ -74,6 +76,15 @@ docs/
    (new title first, new bitmap in a later metadata update with identical text) the widget's cover
    catches up as soon as the new bitmap arrives instead of keeping the previous song's artwork.
    If the player exposes no artwork, a music-note placeholder is shown.
+   A small **monochrome badge of the playing app** is overlaid in the bottom-right corner of the
+   artwork (22 dp glyph, 6 dp inset): a white glyph over a **soft dark halo on all sides** (the
+   glyph silhouette enlarged ~1.3 dp and Gaussian-blurred, ~1.8 dp sigma, 62 % black — no
+   directional offset, chosen as option O2 from
+   `docs/mockups/widget-4x1-app-icon-badge-soft-outline.html` and blurred manually on the small
+   cached badge mask) so it stays legible on light and busy covers. The glyph comes from the
+   app's Android 13+ monochrome icon layer, else its adaptive foreground layer tinted white
+   (API 26+), else the music-note fallback; the visible glyph is normalized to fill the badge box
+   and cached per package so it swaps instantly when another player takes over.
 4. **Actions** — widget buttons use explicit `PendingIntent` broadcasts to
    `MediaWidgetActionReceiver`, which calls `MediaSessionRepository.togglePlayPause()` /
    `skipNext()` / `skipPrevious()` → the selected controller's `TransportControls`
@@ -83,8 +94,9 @@ docs/
 5. **Rendering** — `MediaWidgetRenderer` renders the one-row layout once per widget
    (`MediaWidgetReceiver.onUpdate` → `AppWidgetManager.updateAppWidget`) and applies every later
    change in place with `AppWidgetManager.partiallyUpdateAppWidget(...)`:
-   - content state changes (track/artist/artwork, play/pause icon, button availability, clock base,
-     duration text, progress, placeholder vs. content) are a single partial update;
+   - content state changes (track/artist/artwork, playing-app badge, play/pause icon, button
+     availability, clock base, duration text, progress, placeholder vs. content) are a single
+     partial update;
    - while a track plays, a 1 s ticker sends a tiny progress-only partial update
      (`setProgressBar`), so the bar advances by itself without touching any other view;
    - the elapsed clock is a native `Chronometer` that ticks inside the launcher process on its own.
@@ -115,10 +127,11 @@ second) and when pressing play/pause, next or previous. Jetpack Glance is no lon
   - Access granted, nothing playing → card "Nothing playing — Start a track in Spotify, YouTube
     Music, Tidal or any player".
   - Active session → dark one-row (4×1) card: full-bleed square album art flush with the card's
-    left edge (rounded left corners matching the card's 24 dp radius, square right edge), title +
-    artist and the round previous / play-pause / next buttons, a right-aligned `elapsed / duration`
-    clock, and a progress bar running across the full content width underneath the text and the
-    buttons. The bar and clock advance every second while playing; everything is updated in place.
+    left edge (rounded left corners matching the card's 24 dp radius, square right edge) with the
+    playing app's monochrome badge in the bottom-right corner, title + artist and the round
+    previous / play-pause / next buttons, a right-aligned `elapsed / duration` clock, and a
+    progress bar running across the full content width underneath the text and the buttons. The
+    bar and clock advance every second while playing; everything is updated in place.
     The progress bar and clock row always stay visible; while a player has not reported a duration
     yet they show just the elapsed clock and an empty bar.
     Horizontally resizable (`minWidth` 250 dp, `minResizeWidth` 180 dp, `targetCellWidth` 4,
@@ -196,6 +209,7 @@ in-app **Add widget to home screen** button).
   that grants notification access via adb shell, creates a real `MediaSession` with metadata,
   artwork and duration, and verifies the repository mirrors it and forwards pause/play/next/previous
   through `TransportControls`; also verifies that a bitmap change published for the same
-  title/artist/album replaces the mirrored artwork (staged skip metadata).
+  title/artist/album replaces the mirrored artwork (staged skip metadata) and that the playing
+  app's badge bitmap is rendered for the session's package.
 - `app/src/androidTest/.../ui/home/MediaWidgetHomeScreenTest.kt` – Compose UI test asserting the
   home screen headline and widget setup steps are displayed.

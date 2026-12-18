@@ -339,3 +339,104 @@ Note: when a player announces a skip in two steps, the new title can be on scree
 two with the previous cover until the player supplies the new bitmap (observed with Tidal, ~1
 frame). The widget updates in place as soon as that bitmap arrives; it cannot show a cover the
 player has not published yet.
+
+## Follow-up: playing-app monochrome badge — A + M2 + S1 (2026-12-18)
+
+### Design rounds
+
+Three HTML mockups explored showing the playing app's icon in the 4×1 widget:
+
+- `docs/mockups/widget-4x1-app-icon.html` — round 4: four placements (A badge on artwork,
+  B beside clock, C start of progress bar, D icon + app name), full-colour icons.
+- `docs/mockups/widget-4x1-app-icon-mono.html` — round 4b: monochrome treatments M1 (dark chip,
+  white glyph), M2 (bare glyph), M3 (accent glyph), with notes on how the real glyph is obtained
+  (Android 13+ monochrome layer → API 26+ adaptive foreground tinted → music-note fallback).
+- `docs/mockups/widget-4x1-app-icon-badge-shadow.html` — round 4c: dark treatments under the bare
+  white glyph on four cover types (near-white, bright gradient, busy black/white, dark):
+  S1 soft shadow (mock round-4b look), S2 outline + offset shadow, S3 stronger + subtle scrim.
+
+Owner's pick: **A (badge on artwork) + M2 (bare white glyph) + S1 (soft shadow)**.
+
+### Implementation
+
+- `media/NowPlayingState.kt`: new `appBadge: Bitmap?` field.
+- `media/MediaSessionRepository.kt`:
+  - `appBadgeCache` / `appBadgeLoading` guarded by the repository lock; `appBadgeLocked()` returns
+    the cached badge or schedules rendering on the existing background scope and publishes the
+    finished bitmap via `_state.value = current.copy(appBadge = badge)` when it is still the active
+    package.
+  - `buildAppBadge()` renders a 30 dp bitmap (22 dp glyph box + 4 dp shadow padding at the current
+    density): first draws the glyph mask offset 1 dp down with `BlurMaskFilter(1.1 dp)` in 85 %
+    black (`PorterDuffColorFilter(SRC_IN)`), then draws the white glyph on top (S1 soft shadow).
+  - `loadMonochromeGlyph()` rasterizes `AdaptiveIconDrawable.monochrome` (API 33+), else
+    `AdaptiveIconDrawable.foreground` tinted white (API 26+), else `R.drawable.ic_music_note`
+    (legacy icons) at 2× in a transparent bitmap, scans the visible alpha bounds and fits that
+    bounds into the 22 dp glyph box. This normalizes the visual glyph size across apps (themed
+    layers carry large safe-zone padding; the fallback note does not) and matched the mock's
+    badge size on the first phone test after replacing a fixed overscan.
+- `res/layout/media_widget_root.xml`: new `app_badge` ImageView (`30 dp`, `bottom|end`, 2 dp
+  end/bottom margins → 22 dp glyph 6 dp inside the artwork corner) inside `art_box`, `gone` by
+  default.
+- `widget/MediaWidgetRenderer.kt`: content partial updates now include the badge
+  (`setImageViewBitmap` + visible when present, `gone` otherwise); placeholder states hide the
+  content group so no badge is shown without a session.
+- `res/values/strings.xml`: `widget_playing_app` content description.
+- `MediaSessionRepositoryTest`: new `appBadge_isRenderedForPlayingPackage` checks the badge is
+  generated for the playing package with the expected 30 dp-box dimensions and non-empty pixels.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Build + unit tests | `gradlew assembleDebug testDebugUnitTest assembleDebugAndroidTest` → `BUILD SUCCESSFUL`; `NowPlayingStateTest`: 11 tests, 0 failures |
+| Instrumented tests (emulator API 36) | `connectedDebugAndroidTest`: 4 tests, 0 failures, 0 skipped — `activeSession_isMirroredAndControlled`, `artwork_followsBitmapChangesEvenWhenTrackTextStaysTheSame`, `appBadge_isRenderedForPlayingPackage`, `headline_andWidgetSetupSteps_areShown` |
+| Phone (Xiaomi 17 Ultra, HyperOS, Android 17) with Tidal | Badge rendered from Tidal's actual monochrome layer (diamond/wave glyph), white glyph with soft shadow, 22 dp glyph 6 dp inside the artwork corner, updated in place by partial updates. Checked on a black cover with white rune ("Melisma"), a white cover ("SÉNOUFO" — glyph + soft shadow remained legible) and a photo cover ("Pardonnez-nous de vivre" — visible over the bright building). No layout shift, no flash. |
+
+Both README screenshots were refreshed from the phone with the badge visible:
+`docs/screenshots/widget-playing.png` (Tidal, white cover "SÉNOUFO") and
+`docs/screenshots/widget-paused.png` (YouTube Music, paused on "Lucy" — YouTube Music's own
+monochrome badge). Wider captures and 2× zooms are kept in
+`app/build/outputs/screenshots/phone_widget_app_badge_*.png`.
+
+## Follow-up: badge dark treatment refined to O2 soft halo (2026-12-18)
+
+### Additional mockup rounds
+
+- `docs/mockups/widget-4x1-app-icon-badge-outline.html` — round 4d: **S2b · outline only** (S2's
+  ~1 px dark outline without any shadow).
+- `docs/mockups/widget-4x1-app-icon-badge-soft-outline.html` — round 4e: all-around treatments
+  with no directional offset — **O1 · soft outline** (tight blur) and **O2 · soft halo** (wider,
+  softer dark aura), next to S1 and S2b.
+
+Owner's final pick: **O2 · soft halo**.
+
+### Implementation
+
+- `MediaSessionRepository.buildAppBadge()`: replaced the S1 offset shadow with the O2 halo — the
+  glyph silhouette is enlarged by 1.4/24 of the glyph box on every side, Gaussian-blurred with
+  sigma = 2/24 of the glyph box, laid down as 62 % black (no offset), then the white glyph is
+  drawn on top at its normal size. Glyph box stays 22 dp; badge padding increased from 4 dp to
+  6 dp so the halo is never clipped.
+- **Blur implementation note:** the first O2 attempt used `Paint.maskFilter =
+  BlurMaskFilter(2 dp)` on `Canvas.drawBitmap` and looked wrong on the phone — on the white cover
+  only a thin, uneven dark rim was visible instead of a halo. An on-device experiment dumping two
+  test bitmaps showed why: `BlurMaskFilter` had no effect on `drawBitmap` (the dark pass was just
+  the enlarged silhouette; the bitmap-mask test rendered no halo at all), while the same filter on
+  `drawCircle` rendered a normal soft blur. That Android quirk was fixed by blurring manually: the
+  alpha channel of the dilated glyph mask is run through a separable Gaussian convolution
+  (clamped edges; at the test phone's density the 95×95 mask takes ~0.6 M multiply-adds, once per
+  app package) and written as black at 62 % alpha, then the white glyph is drawn on top. This is
+  deterministic, works on minSdk 24, and matches the SVG filter used in the mock.
+- `res/layout/media_widget_root.xml`: `app_badge` ImageView is now 34 dp (22 dp glyph + 6 dp
+  padding) placed flush at the artwork's bottom-right corner, keeping the glyph 6 dp inside the
+  corner.
+- `MediaSessionRepositoryTest`: expected badge bitmap dimensions updated to glyph + 2 × 6 dp pad.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Build + unit tests | `gradlew assembleDebug testDebugUnitTest assembleDebugAndroidTest` → `BUILD SUCCESSFUL`; `NowPlayingStateTest`: 11 tests, 0 failures |
+| Instrumented tests (emulator API 36) | `connectedDebugAndroidTest`: 4 tests, 0 failures, 0 skipped (badge test now expects the 34 dp-equivalent bitmap size) |
+| Dumped badge bitmap (phone, Tidal's real monochrome layer, 95×95 px at density 2.79) | 4× zoom shows a symmetric soft dark halo all around the white diamond glyph (fading evenly on top, bottom, left and right), matching the round-4e O2 mock; saved as `app/build/outputs/screenshots/phone_widget_app_badge_o2_bitmap_zoom4.png`. |
+| Phone (Xiaomi 17 Ultra, HyperOS, Android 17) with Tidal, white cover "Are You OK?" | Halo visible all around Tidal's monochrome glyph on the white album art (previously only a thin rim on some sides); captured both playing and paused states, badge updates in place, no layout shift. Both README screenshots refreshed from these captures: `docs/screenshots/widget-playing.png` ("Are You OK?" playing, 01:44 / 04:05) and `docs/screenshots/widget-paused.png` ("Are You OK?" paused, 01:43 / 04:05); originals kept as `app/build/outputs/screenshots/phone_widget_app_badge_o2_playing_white.png` and `phone_widget_app_badge_o2_paused_white.png`. |

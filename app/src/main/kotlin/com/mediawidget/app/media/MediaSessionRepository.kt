@@ -4,6 +4,15 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -16,6 +25,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.util.Size
 import androidx.core.app.NotificationManagerCompat
+import com.mediawidget.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,7 +33,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
+import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * Tracks the phone's active media sessions — the same sessions Android shows as media controls in
@@ -59,6 +72,8 @@ object MediaSessionRepository {
   private var artworkRequestId: Int = 0
   private val appLabelCache = mutableMapOf<String, String>()
   private val launchComponentCache = mutableMapOf<String, ComponentName?>()
+  private val appBadgeCache = mutableMapOf<String, Bitmap?>()
+  private val appBadgeLoading = mutableSetOf<String>()
 
   private val sessionsChangedListener =
     MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
@@ -273,6 +288,7 @@ object MediaSessionRepository {
     val canSkipPrevious = actions == 0L || (actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0L
 
     val packageName = controller.packageName
+    val appBadge = appBadgeLocked(app, packageName)
     val title = metadata.firstNonBlank(
       MediaMetadata.METADATA_KEY_TITLE,
       MediaMetadata.METADATA_KEY_DISPLAY_TITLE,
@@ -303,6 +319,7 @@ object MediaSessionRepository {
       canSkipNext = canSkipNext,
       canSkipPrevious = canSkipPrevious,
       artwork = selectedArtwork,
+      appBadge = appBadge,
     )
     _state.value = newState
   }
@@ -377,6 +394,186 @@ object MediaSessionRepository {
       // Artwork arrived asynchronously: publish it together with the current state.
       _state.value = _state.value.copy(artwork = bitmap)
     }
+  }
+
+  /**
+   * Returns the cached monochrome badge for [packageName] (white app glyph + soft dark shadow, S1
+   * treatment) or schedules its background rendering and returns null until it is ready. The
+   * finished badge is published with the current state so the widget shows it via a partial update.
+   */
+  private fun appBadgeLocked(app: Context, packageName: String): Bitmap? {
+    if (appBadgeCache.containsKey(packageName)) return appBadgeCache[packageName]
+    if (appBadgeLoading.add(packageName)) {
+      scope.launch {
+        val badge = buildAppBadge(app, packageName)
+        synchronized(this@MediaSessionRepository) {
+          appBadgeLoading.remove(packageName)
+          appBadgeCache[packageName] = badge
+          val current = _state.value
+          if (current.packageName == packageName && current.appBadge !== badge) {
+            _state.value = current.copy(appBadge = badge)
+          }
+        }
+      }
+    }
+    return null
+  }
+
+  /**
+   * Renders the badge bitmap: 22 dp glyph area with 6 dp padding (the widget places a 34 dp
+   * ImageView at the corner so the glyph sits 6 dp inside the artwork corner), white glyph over
+   * the O2 "soft halo" treatment — a dark silhouette slightly enlarged (~1.3 dp) and blurred
+   * (~2 dp radius, 62 % black) all around the glyph, with no directional offset.
+   */
+  private fun buildAppBadge(context: Context, packageName: String): Bitmap? {
+    val density = context.resources.displayMetrics.density
+    val glyphSize = (22f * density).roundToInt().coerceAtLeast(16)
+    val pad = (6f * density).roundToInt().coerceAtLeast(2)
+    val size = glyphSize + pad * 2
+    val glyph = loadMonochromeGlyph(context, packageName, glyphSize) ?: return null
+
+    // O2 "soft halo" (matches docs/mockups/widget-4x1-app-icon-badge-soft-outline.html):
+    // dilate the glyph silhouette by 1.4/24 of the glyph box, Gaussian-blur it with
+    // sigma = 2/24 of the glyph box, lay it down as 62 % black on all sides (no offset), then
+    // draw the white glyph on top. BlurMaskFilter has no effect on drawBitmap on Android, so the
+    // blur is computed directly on the small cached badge mask (a few ms, once per app package).
+    val dilate = glyphSize * (1.4f / 24f)
+    val sigma = glyphSize * (2f / 24f)
+    val mask = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val maskCanvas = Canvas(mask)
+    val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+      color = Color.WHITE
+    }
+    maskCanvas.drawBitmap(
+      glyph,
+      Rect(0, 0, glyphSize, glyphSize),
+      RectF(pad - dilate, pad - dilate, pad + glyphSize + dilate, pad + glyphSize + dilate),
+      maskPaint,
+    )
+    val maskPixels = IntArray(size * size)
+    mask.getPixels(maskPixels, 0, size, 0, 0, size, size)
+    val alphaMask = FloatArray(size * size) { Color.alpha(maskPixels[it]) / 255f }
+    val blurred = gaussianBlur(alphaMask, size, size, sigma)
+    val haloPixels = IntArray(size * size) {
+      val alpha = (blurred[it] * 0.62f * 255f).roundToInt().coerceIn(0, 255)
+      Color.argb(alpha, 0, 0, 0)
+    }
+    mask.recycle()
+
+    val badge = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    badge.setPixels(haloPixels, 0, size, 0, 0, size, size)
+    val canvas = Canvas(badge)
+    val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+      colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+    }
+    canvas.drawBitmap(glyph, pad.toFloat(), pad.toFloat(), glyphPaint)
+    return badge
+  }
+
+  /** Separable Gaussian blur of a single-channel float mask (edge pixels clamped). */
+  private fun gaussianBlur(source: FloatArray, width: Int, height: Int, sigma: Float): FloatArray {
+    val radius = ceil(3f * sigma).toInt().coerceAtLeast(1)
+    val kernel = FloatArray(radius * 2 + 1)
+    var sum = 0f
+    for (i in -radius..radius) {
+      val weight = exp(-(i * i) / (2f * sigma * sigma))
+      kernel[i + radius] = weight
+      sum += weight
+    }
+    for (i in kernel.indices) kernel[i] /= sum
+
+    val horizontal = FloatArray(width * height)
+    for (y in 0 until height) {
+      val row = y * width
+      for (x in 0 until width) {
+        var acc = 0f
+        for (k in -radius..radius) {
+          val sx = (x + k).coerceIn(0, width - 1)
+          acc += source[row + sx] * kernel[k + radius]
+        }
+        horizontal[row + x] = acc
+      }
+    }
+    val out = FloatArray(width * height)
+    for (y in 0 until height) {
+      for (x in 0 until width) {
+        var acc = 0f
+        for (k in -radius..radius) {
+          val sy = (y + k).coerceIn(0, height - 1)
+          acc += horizontal[sy * width + x] * kernel[k + radius]
+        }
+        out[y * width + x] = acc
+      }
+    }
+    return out
+  }
+
+  /**
+   * Draws the app's monochrome glyph (alpha mask) into a square bitmap. Prefers the Android 13+
+   * themed monochrome layer, then the adaptive foreground layer (API 26+); other icons fall back
+   * to the music-note glyph.
+   */
+  private fun loadMonochromeGlyph(context: Context, packageName: String, sizePx: Int): Bitmap? {
+    val drawable = monochromeDrawable(context, packageName)
+      ?: context.getDrawable(R.drawable.ic_music_note)
+      ?: return null
+    // Rasterize at 2x, crop to the visible alpha bounds, and fit that into the badge box. This
+    // normalizes the visual size across apps: adaptive/monochrome layers carry large safe-zone
+    // padding, while the fallback note glyph does not.
+    val rawSize = sizePx * 2
+    val raw = Bitmap.createBitmap(rawSize, rawSize, Bitmap.Config.ARGB_8888)
+    val rawCanvas = Canvas(raw)
+    drawable.setBounds(0, 0, rawSize, rawSize)
+    drawable.draw(rawCanvas)
+
+    var minX = rawSize
+    var minY = rawSize
+    var maxX = -1
+    var maxY = -1
+    for (y in 0 until rawSize) {
+      for (x in 0 until rawSize) {
+        if (Color.alpha(raw.getPixel(x, y)) > 12) {
+          if (x < minX) minX = x
+          if (x > maxX) maxX = x
+          if (y < minY) minY = y
+          if (y > maxY) maxY = y
+        }
+      }
+    }
+    if (maxX < minX || maxY < minY) {
+      raw.recycle()
+      return null
+    }
+
+    val srcWidth = maxX - minX + 1
+    val srcHeight = maxY - minY + 1
+    val scale = minOf(sizePx.toFloat() / srcWidth, sizePx.toFloat() / srcHeight)
+    val dstWidth = (srcWidth * scale).roundToInt().coerceAtLeast(1)
+    val dstHeight = (srcHeight * scale).roundToInt().coerceAtLeast(1)
+    val left = (sizePx - dstWidth) / 2
+    val top = (sizePx - dstHeight) / 2
+    val glyph = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(glyph)
+    canvas.drawBitmap(
+      raw,
+      Rect(minX, minY, maxX + 1, maxY + 1),
+      Rect(left, top, left + dstWidth, top + dstHeight),
+      Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
+    )
+    raw.recycle()
+    return glyph
+  }
+
+  private fun monochromeDrawable(context: Context, packageName: String): Drawable? {
+    val icon = runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
+    val adaptive = icon as? AdaptiveIconDrawable ?: return null
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      runCatching { adaptive.monochrome }.getOrNull()?.let { return it }
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      runCatching { adaptive.foreground }.getOrNull()?.let { return it }
+    }
+    return null
   }
 
   private fun scaleArtwork(bitmap: Bitmap, maxSize: Int): Bitmap {

@@ -156,6 +156,14 @@ object MediaWidgetRenderer {
         rv.setViewVisibility(R.id.art_placeholder, View.VISIBLE)
       }
 
+      val appBadge = state.appBadge
+      if (appBadge != null) {
+        rv.setImageViewBitmap(R.id.app_badge, appBadge)
+        rv.setViewVisibility(R.id.app_badge, View.VISIBLE)
+      } else {
+        rv.setViewVisibility(R.id.app_badge, View.GONE)
+      }
+
       rv.setImageViewResource(
         R.id.btn_play_pause,
         if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,

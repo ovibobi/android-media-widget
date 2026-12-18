@@ -24,9 +24,11 @@ and controls it with previous / play-pause / next buttons.
   while interactions update text/icons/artwork in place.
 - **Widget layout** (chosen variant B from the HTML mockup rounds in `docs/mockups/`): dark 24 dp
   rounded card; full-bleed album art flush with the left edge (rounded left corners, square right
-  edge); title + artist and round prev / play-pause / next buttons; right-aligned self-ticking
-  `elapsed / duration` clock; a 4 dp progress bar spanning the full content column width underneath
-  the text and buttons. 4×1 (`minWidth` 250 dp, `minHeight` 40 dp, horizontal resize only).
+  edge) with the playing app's monochrome badge in the bottom-right corner (22 dp white glyph +
+  soft dark halo all around); title + artist and round prev / play-pause / next buttons; right-aligned
+  self-ticking `elapsed / duration` clock; a 4 dp progress bar spanning the full content column
+  width underneath the text and buttons. 4×1 (`minWidth` 250 dp, `minHeight` 40 dp, horizontal
+  resize only).
 - **Docs & screenshots**: `README.md` (overview, screenshots, architecture, tests, build),
   `docs/media-integration-report.md` (engineering log), `docs/mockups/` (design explorations),
   `docs/screenshots/` (README captures from the phone).
@@ -89,6 +91,11 @@ docs/                            report, engineering log, mockups, README screen
    fallback). Inline bitmaps are compared **by content**, so when a player publishes a skip in
    stages (new title first, new bitmap in a later metadata update with identical text) the cover is
    replaced as soon as the new bitmap arrives instead of sticking on the previous song's artwork.
+   A monochrome **playing-app badge** is overlaid bottom-right on the artwork: white glyph over a
+   soft dark halo on all sides (O2: silhouette enlarged ~1.3 dp, blurred ~2 dp radius, 62 % black,
+   no offset), taken from the app's Android 13+ monochrome layer, else its adaptive foreground
+   layer (API 26+), else the music-note fallback; the glyph's visible alpha bounds are normalized
+   to the 22 dp badge box and cached per package.
 4. **Actions** — buttons use explicit `PendingIntent` broadcasts to `MediaWidgetActionReceiver`,
    which calls `MediaSessionRepository.togglePlayPause()` / `skipNext()` / `skipPrevious()` →
    `TransportControls` on the selected controller. Unsupported buttons are dimmed/disabled. Tapping
@@ -127,6 +134,13 @@ docs/                            report, engineering log, mockups, README screen
 - **Staged metadata**: some players (e.g. Tidal) announce a skip in two steps; the new title can be
   visible for a frame or two with the old cover until the player publishes the new bitmap, at
   which point the widget swaps it in immediately.
+- **Playing-app badge (A + M2 + O2)**: mockups `docs/mockups/widget-4x1-app-icon.html`,
+  `widget-4x1-app-icon-mono.html`, `widget-4x1-app-icon-badge-shadow.html`,
+  `widget-4x1-app-icon-badge-outline.html` and `widget-4x1-app-icon-badge-soft-outline.html`
+  explored where and how to show the playing app's icon. The owner chose **A** (badge on the
+  artwork, bottom-right) and **M2** (bare monochrome glyph, no chip); the dark treatment went from
+  S1 (soft shadow) through crisp outline and soft-outline tests and was finally set to **O2 · soft
+  halo** (softer dark halo all around, no offset).
 - **Pin button in the app shell**: `AppWidgetManager.requestPinAppWidget` (API 26+, launcher
   support checked).
 - **No widget-picker preview layout** (optional `previewLayout` / `previewImage` follow-up).
@@ -144,11 +158,12 @@ docs/                            report, engineering log, mockups, README screen
 | --- | --- |
 | Build | `gradlew assembleDebug testDebugUnitTest assembleDebugAndroidTest` → `BUILD SUCCESSFUL` |
 | Unit tests | `NowPlayingStateTest`: 11 tests, 0 failures (progress/time formatting, `progressLevel`, live-position extrapolation, active-session selection) |
-| Instrumented tests (emulator API 36) | `connectedDebugAndroidTest`: 3 tests, 0 failures, 0 skipped — `MediaSessionRepositoryTest.activeSession_isMirroredAndControlled`, `MediaSessionRepositoryTest.artwork_followsBitmapChangesEvenWhenTrackTextStaysTheSame`, `MediaWidgetHomeScreenTest.headline_andWidgetSetupSteps_areShown` |
+| Instrumented tests (emulator API 36) | `connectedDebugAndroidTest`: 4 tests, 0 failures, 0 skipped — `MediaSessionRepositoryTest.activeSession_isMirroredAndControlled`, `artwork_followsBitmapChangesEvenWhenTrackTextStaysTheSame`, `appBadge_isRenderedForPlayingPackage`, `MediaWidgetHomeScreenTest.headline_andWidgetSetupSteps_areShown` |
 | Widget provider | `dumpsys appwidget`: 4×1, `min=(64001x10241)` (250×40 dp), `resizeMode=1` horizontal, `widgetCategory=1`; `initialLayout`/layout ids valid |
 | Emulator: live session | Rendered live test session with artwork, title/artist, clock and progress; pause/next/previous work; progress bar advances every second in place; partial updates produce only localized frame changes (no blank/re-inflate) |
 | Emulator: staged skip | Progress-bar track never disappears, button position constant (no layout shift), artwork switches from old to new bitmap for the same title/artist/album |
 | Phone (Xiaomi 17 Ultra, HyperOS, Android 17) | Live mirroring with YouTube Music and Tidal; in-place interaction recording: 0 frame transitions > 50 %, only artwork region changes on track change, bar tip and clock advance per second; staged-skip recording: progress-bar band constant (51.7–52.1), button centroid constant (no vertical shift), artwork mean colour changed correctly across all three tracks |
+| Phone: playing-app badge (Tidal) | Real Tidal monochrome glyph shown bottom-right on the artwork (22 dp, 6 dp inset) with the O2 soft halo all around; verified on dark/photo covers and on a white cover ("Are You OK?", playing and paused) where the dumped badge bitmap and widget capture show an even soft halo on every side; updated in place, no layout shift |
 | Screenshots | Committed README captures in `docs/screenshots/`; wider verification contact sheets in `app/build/outputs/screenshots/` (build output, not committed) |
 
 ## 7. Where the project stands / next steps

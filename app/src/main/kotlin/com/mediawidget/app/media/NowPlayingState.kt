@@ -26,6 +26,8 @@ data class NowPlayingState(
   val canSkipNext: Boolean = false,
   val canSkipPrevious: Boolean = false,
   val artwork: Bitmap? = null,
+  /** Small monochrome "playing app" badge shown over the artwork (white glyph + soft shadow). */
+  val appBadge: Bitmap? = null,
 )
 
 /** Session facts used to decide which media session the widget should mirror. */

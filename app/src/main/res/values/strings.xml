@@ -10,6 +10,7 @@
     <string name="widget_next">Next track</string>
     <string name="widget_music_note">Music</string>
     <string name="widget_album_art">Album art</string>
+    <string name="widget_playing_app">Playing app</string>
     <string name="widget_unknown_title">Unknown track</string>
     <string name="widget_unknown_artist">Unknown artist</string>
     <string name="widget_need_access_title">Show what\'s playing</string>
