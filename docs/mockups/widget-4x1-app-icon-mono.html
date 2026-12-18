@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media Widget — round 4b: monochrome playing-app icon</title>
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--background, #ffffff);
+    color: var(--foreground, #171717);
+    font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  h1 { font-size: 19px; line-height: 1.25; margin: 2px 0 4px; font-weight: 700; }
+  .lede { margin: 0 0 12px; font-size: 13px; color: var(--muted-foreground, #666); }
+  .panel {
+    background: var(--card, #ffffff);
+    color: var(--card-foreground, #171717);
+    border: 1px solid var(--border, #e4e4e7);
+    border-radius: var(--radius, 12px);
+    padding: 16px;
+    margin: 0 0 12px;
+    box-sizing: border-box;
+  }
+  .panel h2 { font-size: 14px; margin: 0 0 4px; font-weight: 700; }
+  .panel .sub { font-size: 12.5px; color: var(--muted-foreground, #666); margin: 0 0 12px; }
+
+  /* ---------- toolbar ---------- */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 14px; }
+  .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .glabel { font-size: 11.5px; color: var(--muted-foreground, #666); text-transform: uppercase; letter-spacing: .04em; }
+  .tb-btn {
+    font: inherit; font-size: 12.5px; line-height: 1;
+    padding: 7px 10px; border-radius: 8px;
+    border: 1px solid var(--border, #d4d4d8);
+    background: var(--background, #fff);
+    color: var(--foreground, #171717);
+    cursor: pointer; white-space: nowrap;
+  }
+  .tb-btn:hover { border-color: var(--accent, #7c5cff); }
+  .tb-btn[aria-pressed="true"] {
+    background: var(--accent, #7c5cff);
+    color: var(--accent-foreground, #ffffff);
+    border-color: transparent;
+  }
+  select.tb-btn { padding: 6px 8px; }
+  input[type="range"] { width: 130px; accent-color: var(--accent, #7c5cff); vertical-align: middle; }
+  .pct { font-size: 12px; color: var(--muted-foreground, #666); min-width: 34px; font-variant-numeric: tabular-nums; }
+
+  /* ---------- mock home screen ---------- */
+  .hs {
+    width: min(100%, 396px);
+    margin: 0 auto;
+    border-radius: 28px;
+    padding: 12px 0 16px;
+    color: #fff;
+    background:
+      radial-gradient(120% 80% at 15% 0%, #3b4b6d 0%, rgba(59,75,109,0) 60%),
+      radial-gradient(90% 65% at 95% 18%, #5c3f88 0%, rgba(92,63,136,0) 55%),
+      linear-gradient(165deg, #11141e 0%, #1a1f2f 45%, #0b0e15 100%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 14px 30px rgba(0,0,0,.28);
+    overflow: hidden;
+  }
+  .hs-status { display: flex; justify-content: space-between; align-items: center; padding: 0 20px; font-size: 11px; font-weight: 600; color: #e9e9f3; }
+  .hs-icons { display: flex; gap: 4px; align-items: center; }
+  .hs-icons i { display: block; width: 11px; height: 9px; border-radius: 2px; background: #e9e9f3; opacity: .9; }
+  .hs-icons i.bat { width: 16px; height: 9px; border-radius: 3px; }
+  .hs-date { padding: 12px 20px 10px; font-size: 13px; font-weight: 600; color: #f0f0fa; text-shadow: 0 1px 4px rgba(0,0,0,.45); }
+  .hs-widget { padding: 0 10px; }
+  .hs-dots { display: flex; justify-content: center; gap: 5px; margin: 18px 0 12px; }
+  .hs-dots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.35); }
+  .hs-dots i.on { background: #fff; width: 14px; border-radius: 3px; }
+  .hs-search { width: 62%; margin: 0 auto 14px; height: 26px; border-radius: 14px; background: rgba(255,255,255,.14); display: flex; align-items: center; gap: 6px; padding: 0 11px; font-size: 10.5px; color: rgba(255,255,255,.75); }
+  .hs-search b { width: 9px; height: 9px; border: 1.5px solid rgba(255,255,255,.75); border-radius: 50%; display: inline-block; }
+  .hs-dock { display: flex; justify-content: center; gap: 16px; }
+  .hs-app { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; }
+  .hs-cap { text-align: center; font-size: 12px; color: var(--muted-foreground, #666); margin: 10px 0 0; }
+
+  /* ---------- stage ---------- */
+  .stage {
+    border-radius: 18px;
+    padding: 16px;
+    background:
+      radial-gradient(110% 90% at 12% 0%, #3b4b6d 0%, rgba(59,75,109,0) 60%),
+      linear-gradient(160deg, #2a3350 0%, #38425e 50%, #232b42 100%);
+    box-sizing: border-box;
+  }
+  .stage .w { max-width: 396px; margin: 0 auto; }
+
+  /* ---------- widget mock (1 CSS px ≈ 1 dp; 4×1 ≈ 376–396 × 90 dp) ---------- */
+  .w {
+    display: flex; align-items: center;
+    width: 100%; height: 90px;
+    box-sizing: border-box;
+    border-radius: 24px;
+    padding: 0;
+    overflow: hidden;
+    position: relative;
+    font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+    background: #14141b;
+    --w-title: #f5f5fa; --w-sub: #b0b0c0;
+    --w-ctl-bg: #2a2a35; --w-ctl-fg: #ffffff;
+    --w-accent: #7c5cff; --w-track: #2e2e3a; --w-art-bg: #2b2b3a;
+    box-shadow: 0 10px 24px rgba(0,0,0,.35);
+  }
+  .w .art-full {
+    width: 90px; height: 90px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--w-art-bg);
+    border-radius: 24px 0 0 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .w .art-full > svg { width: 30px; height: 30px; fill: #ffffff; }
+  .w .body {
+    flex: 1 1 auto; min-width: 0;
+    margin: 0 14px 0 12px;
+    display: flex; flex-direction: column; justify-content: center;
+    gap: 4px;
+  }
+  .w .meta { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+  .w .title {
+    font-size: 15px; font-weight: 700; line-height: 1.2; color: var(--w-title);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .w .artist {
+    font-size: 11.5px; line-height: 1.25; color: var(--w-sub); margin-top: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .w .top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .w .controls { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .w .ctl {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: var(--w-ctl-bg);
+    display: flex; align-items: center; justify-content: center;
+    flex: 0 0 auto;
+  }
+  .w .ctl svg { width: 15px; height: 15px; fill: var(--w-ctl-fg); }
+  .w .ctl.primary { width: 34px; height: 34px; background: var(--w-accent); }
+  .w .ctl.primary svg { width: 17px; height: 17px; fill: #ffffff; }
+  .w .time { font-size: 9.5px; line-height: 1; color: var(--w-sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .w .bar { flex: 1 1 auto; height: 3px; border-radius: 2px; background: var(--w-track); overflow: hidden; }
+  .w .bar i { display: block; height: 100%; border-radius: 2px; background: var(--w-accent); }
+  .w .bar.full { flex: 1 1 auto; width: 100%; height: 4px; }
+  .w .crow { display: flex; align-items: center; justify-content: flex-end; gap: 5px; min-width: 0; }
+  .w .crow.between { justify-content: space-between; gap: 8px; }
+  .w .appline { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; }
+  .w .appname {
+    font-size: 9.5px; line-height: 1; color: var(--w-sub);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .w .barrow { display: flex; align-items: center; gap: 6px; min-width: 0; }
+
+  /* ---------- monochrome icon treatments ---------- */
+  .m-glyph {
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: 0 0 auto; border-radius: 50%; box-sizing: border-box;
+  }
+  .m-glyph svg { width: 100%; height: 100%; display: block; }
+  .m-glyph.chip { background: #2a2a35; }
+  .m-glyph.chip svg { width: 66%; height: 66%; }
+  .m-glyph.chip.white { color: #ffffff; }
+  .m-glyph.chip.accent { color: #7c5cff; }
+  .m-glyph.bare { color: #f5f5fa; filter: drop-shadow(0 1px 2px rgba(0,0,0,.85)); }
+  .m-glyph.row.bare { color: #b0b0c0; filter: none; }
+  .m-glyph.badge { width: 22px; height: 22px; position: absolute; right: 6px; bottom: 6px; }
+  .m-glyph.badge.chip { box-shadow: 0 0 0 2px #14141b, 0 2px 6px rgba(0,0,0,.55); }
+  .m-glyph.badge.bare { border-radius: 0; }
+  .m-glyph.row { width: 16px; height: 16px; }
+  .m-glyph.row.bare { width: 15px; height: 15px; }
+
+  /* placeholder states */
+  .w.ph .title { font-size: 15px; }
+  .w.ph .artist { font-size: 11.5px; white-space: normal; line-height: 1.25; margin-top: 2px; }
+
+  /* ---------- options list ---------- */
+  .opt { margin: 0 0 16px; }
+  .opt:last-child { margin-bottom: 0; }
+  .opt-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+  .opt-badge {
+    width: 22px; height: 22px; border-radius: 6px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11.5px; font-weight: 700;
+    background: var(--secondary, #f2f2f4); color: var(--secondary-foreground, #171717);
+    border: 1px solid var(--border, #e4e4e7);
+  }
+  .opt-name { font-size: 13.5px; font-weight: 700; }
+  .opt-note { font-size: 12.5px; color: var(--muted-foreground, #666); margin: 8px 0 0; }
+  .opt-note b { color: var(--foreground, #171717); font-weight: 600; }
+
+  /* ---------- states / examples ---------- */
+  .state { margin: 0 0 14px; }
+  .state:last-child { margin-bottom: 0; }
+  .state-label { font-size: 11.5px; font-weight: 600; color: var(--muted-foreground, #666); margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+  .note-list { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--muted-foreground, #666); }
+  .note-list li { margin: 3px 0; }
+  .note-list b { color: var(--foreground, #171717); font-weight: 600; }
+  .kbd { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 12px; background: var(--secondary, #f2f2f4); color: var(--secondary-foreground, #171717); padding: 1px 5px; border-radius: 5px; }
+  .src-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 0; }
+  .src {
+    flex: 1 1 170px; display: flex; align-items: center; gap: 10px;
+    border: 1px solid var(--border, #e4e4e7); border-radius: 10px; padding: 9px 11px;
+    background: var(--background, #fff);
+  }
+  .src-chip {
+    width: 34px; height: 34px; border-radius: 10px; flex: 0 0 auto;
+    background: #14141b; display: flex; align-items: center; justify-content: center;
+    color: #f5f5fa;
+  }
+  .src-chip.m-glyph svg { width: 62%; height: 62%; }
+  .src b { display: block; font-size: 12px; font-weight: 700; color: var(--foreground, #171717); }
+  .src span { font-size: 11px; color: var(--muted-foreground, #666); line-height: 1.3; display: block; }
+</style>
+</head>
+<body>
+
+<h1>Media Widget — round 4b: monochrome playing-app icon</h1>
+<p class="lede">Testing a <b>single-colour (monochrome) version</b> of the playing app's icon, on top of the four placements from round 4 (A badge on artwork, B beside clock, C start of bar, D icon + app name). Same 4×1 widget and same sizes — only the icon treatment changes. <b>Note:</b> the glyphs here are simplified stand-ins; the real widget will extract each app's own icon as described in the notes at the bottom.</p>
+
+<section class="panel" aria-label="Interactive preview">
+  <h2>Live preview</h2>
+  <p class="sub">Switch placement, monochrome style, player and playback state; drag the progress slider.</p>
+
+  <div class="toolbar">
+    <div class="group" role="group" aria-label="Icon placement">
+      <span class="glabel">Placement</span>
+      <button type="button" class="tb-btn" data-opt="A" aria-pressed="true">A · Badge on artwork</button>
+      <button type="button" class="tb-btn" data-opt="B" aria-pressed="false">B · Beside clock</button>
+      <button type="button" class="tb-btn" data-opt="C" aria-pressed="false">C · Start of bar</button>
+      <button type="button" class="tb-btn" data-opt="D" aria-pressed="false">D · Icon + app name</button>
+    </div>
+    <div class="group" role="group" aria-label="Monochrome style">
+      <span class="glabel">Style</span>
+      <button type="button" class="tb-btn" data-style="m1" aria-pressed="true">M1 · Dark chip, white glyph</button>
+      <button type="button" class="tb-btn" data-style="m2" aria-pressed="false">M2 · Bare glyph</button>
+      <button type="button" class="tb-btn" data-style="m3" aria-pressed="false">M3 · Accent glyph</button>
+    </div>
+    <div class="group">
+      <span class="glabel">Player</span>
+      <select id="player-select" class="tb-btn" aria-label="Sample player">
+        <option value="yt">YouTube Music</option>
+        <option value="tidal">Tidal</option>
+        <option value="spotify">Spotify</option>
+      </select>
+    </div>
+    <div class="group">
+      <button type="button" id="play-toggle" class="tb-btn" aria-pressed="false">State: playing — show paused</button>
+    </div>
+    <div class="group">
+      <span class="glabel">Progress</span>
+      <input type="range" id="progress-range" min="0" max="100" step="1" value="21" aria-label="Playback progress">
+      <span class="pct" id="progress-pct">21%</span>
+    </div>
+  </div>
+
+  <div class="hs">
+    <div class="hs-status"><span>15:25</span><span class="hs-icons"><i></i><i></i><i></i><i class="bat"></i></span></div>
+    <div class="hs-date">Fri, Dec 18</div>
+    <div class="hs-widget" id="hs-widget" aria-live="polite"></div>
+    <div class="hs-dots"><i class="on"></i><i></i></div>
+    <div class="hs-search"><b></b>Search</div>
+    <div class="hs-dock">
+      <span class="hs-app" style="background:#34a853">P</span>
+      <span class="hs-app" style="background:#4285f4">M</span>
+      <span class="hs-app" style="background:#ea4335">Y</span>
+      <span class="hs-app" style="background:#8a63f5">♪</span>
+    </div>
+  </div>
+  <p class="hs-cap" id="preview-cap"></p>
+</section>
+
+<section class="panel" aria-label="Placements at a glance">
+  <h2>Placements at a glance (monochrome)</h2>
+  <p class="sub">Same track (“Damn” / “Nat Lefkoff”, playing, 21 %) and same player (YouTube Music) on each; uses the selected monochrome style.</p>
+  <div id="placements"></div>
+</section>
+
+<section class="panel" aria-label="Styles at a glance">
+  <h2>Monochrome styles at a glance</h2>
+  <p class="sub">Same track, player and placement (uses the selected placement) so only the icon treatment changes.</p>
+
+  <div class="opt">
+    <div class="opt-head"><span class="opt-badge">M1</span><span class="opt-name">Dark chip, white glyph</span></div>
+    <div class="stage" id="style-m1"></div>
+    <p class="opt-note"><b>What it is:</b> the app glyph in white inside a dark circular chip (<span class="kbd">#2a2a35</span>, matching the previous/next buttons); on artwork it gets the 2 dp card-coloured ring. <b>Pros:</b> always legible, even on bright or busy covers; feels like part of the existing button language. <b>Trade-off:</b> slightly more visual weight than a bare glyph.</p>
+  </div>
+
+  <div class="opt">
+    <div class="opt-head"><span class="opt-badge">M2</span><span class="opt-name">Bare glyph (no chip)</span></div>
+    <div class="stage" id="style-m2"></div>
+    <p class="opt-note"><b>What it is:</b> just the white glyph on artwork with a soft shadow, or a muted light-grey glyph (<span class="kbd">#b0b0c0</span>) in the clock/bar rows — no background. <b>Pros:</b> cleanest and lightest; blends into the card. <b>Trade-off:</b> on placement A a pale glyph can get lost on bright album covers; in the rows it is intentionally understated.</p>
+  </div>
+
+  <div class="opt">
+    <div class="opt-head"><span class="opt-badge">M3</span><span class="opt-name">Accent glyph</span></div>
+    <div class="stage" id="style-m3"></div>
+    <p class="opt-note"><b>What it is:</b> the same dark chip as M1, but the glyph uses the widget accent purple (<span class="kbd">#7c5cff</span>) instead of white. <b>Pros:</b> ties the “source” icon to the play button and progress fill; still a single colour. <b>Trade-off:</b> accent-on-dark has a little less contrast than white; reads a bit more decorative than informative.</p>
+  </div>
+</section>
+
+<section class="panel" aria-label="Player examples">
+  <h2>Player examples</h2>
+  <p class="sub">The selected placement and style with each player's monochrome glyph.</p>
+  <div id="player-examples"></div>
+</section>
+
+<section class="panel" aria-label="States">
+  <h2>Edge cases (selected placement + style)</h2>
+  <p class="sub">No artwork, long title, paused, and the two placeholder states — all with the artwork still flush left.</p>
+  <div id="states"></div>
+</section>
+
+<section class="panel" aria-label="Notes">
+  <h2>Can the real widget do monochrome? How it would work</h2>
+  <ul class="note-list">
+    <li><b>Yes — three sources, best available first:</b>
+      <div class="src-row">
+        <div class="src">
+          <span class="src-chip m-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 8.5l6.2 3.5-6.2 3.5z" fill="currentColor"/></svg></span>
+          <span><b>Monochrome layer (API 33+)</b><span>Apps that ship a themed-icon layer (most big players) expose a clean single-colour glyph via <span class="kbd">AdaptiveIconDrawable.getMonochrome()</span>.</span></span>
+        </div>
+        <div class="src">
+          <span class="src-chip m-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.8 9.4c3.4-.9 7-.5 9.9 1.1M7.4 12.5c2.8-.7 5.7-.4 8.1.9M8 15.4c2.1-.5 4.2-.3 6 .7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+          <span><b>Adaptive foreground, tinted (API 26+)</b><span>No monochrome layer? Tinting the icon's foreground layer gives a good single-colour mark for most apps.</span></span>
+        </div>
+        <div class="src">
+          <span class="src-chip m-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4,-1.79 4,-4V7h4V3h-6z" fill="currentColor"/></svg></span>
+          <span><b>Fallback glyph (legacy icons)</b><span>If a player only has a flat, non-adaptive icon (e.g. an old app), show the small music-note glyph rather than a solid block.</span></span>
+        </div>
+      </div>
+    </li>
+    <li><b>Implementation:</b> the same extra <span class="kbd">ImageView</span> as round 4 — the icon is loaded once per session package via <span class="kbd">PackageManager.getApplicationIcon</span>, reduced to a single-colour bitmap (monochrome layer / tinted foreground) and cached; it swaps in place via partial updates when the playing app changes. Colour choices are fixed widget palette constants (white / muted / accent), not Material You dynamic colours, so it matches the card.</li>
+    <li><b>Legibility trade-offs:</b> for <b>A</b> (over artwork), M1 or M3 (dark chip) is the safest — M2's bare light glyph can disappear on a pale cover. For <b>B/C/D</b> (on the card), M2 bare is the cleanest and M1 is the most prominent; D still pairs the glyph with the app name.</li>
+    <li><b>My recommendation:</b> <b>A + M1</b> (dark chip badge with white glyph on the cover) as the safest, most familiar look, or <b>D + M1/M3</b> if you want the app name spelled out. If you prefer the least visual weight, <b>C + M2</b> (bare glyph at the start of the bar) is very tidy.</li>
+    <li><b>Behaviour note:</b> monochrome is a display-only change — the full-colour icon can still be used in the app shell and in placeholder states there is no session, so no app icon is shown.</li>
+  </ul>
+</section>
+
+<script>
+(function () {
+  var ICONS = {
+    prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>',
+    next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>',
+    note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4,-1.79 4,-4V7h4V3h-6z"/></svg>'
+  };
+
+  /* Simplified monochrome stand-ins (single-colour glyphs); the real widget uses the app's own
+     monochrome layer / tinted foreground. */
+  var APPS = {
+    yt: {
+      name: 'YouTube Music',
+      mono: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 8.5l6.2 3.5-6.2 3.5z" fill="currentColor"/></svg>'
+    },
+    tidal: {
+      name: 'Tidal',
+      mono: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 8.8L6.8 5.2l3.6 3.6L6.8 12.4z M8.4 8.8L12 5.2l3.6 3.6L12 12.4z M13.6 8.8L17.2 5.2l3.6 3.6-3.6 3.6z M8.4 15.6l3.6-3.6 3.6 3.6-3.6 3.6z" fill="currentColor"/></svg>'
+    },
+    spotify: {
+      name: 'Spotify',
+      mono: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.8 9.4c3.4-.9 7-.5 9.9 1.1M7.4 12.5c2.8-.7 5.7-.4 8.1.9M8 15.4c2.1-.5 4.2-.3 6 .7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
+    }
+  };
+
+  var TRACKS = [
+    { title: 'Damn', artist: 'Nat Lefkoff', art: 'linear-gradient(135deg,#ff5e62,#7c5cff)', duration: 292, progress: 0.21 },
+    { title: 'Roof', artist: 'Omeria', art: 'linear-gradient(135deg,#1f3b4d,#c98a5b)', duration: 189, progress: 0.06 },
+    { title: 'Left For Denver (Part 6 Of 10)', artist: 'The Lumineers', art: 'linear-gradient(135deg,#e8e0d0,#b8a98f)', duration: 197, progress: 0.81 },
+    { title: 'Mare Nero', artist: 'carbeau', art: 'linear-gradient(135deg,#0d0d12,#6d6d78)', duration: 212, progress: 0.04 }
+  ];
+
+  var STYLES = {
+    m1: { key: 'm1', label: 'M1', title: 'Dark chip, white glyph' },
+    m2: { key: 'm2', label: 'M2', title: 'Bare glyph' },
+    m3: { key: 'm3', label: 'M3', title: 'Accent glyph' }
+  };
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function clock(seconds) {
+    seconds = Math.max(0, Math.round(seconds));
+    var m = Math.floor(seconds / 60), s = seconds % 60;
+    return pad(m) + ':' + pad(s);
+  }
+  function timeText(tr, progress) {
+    return clock(progress * tr.duration) + ' / ' + clock(tr.duration);
+  }
+
+  function monoIcon(app, style, isBadge) {
+    var cls = 'm-glyph ' + (isBadge ? 'badge' : 'row');
+    if (style === 'm2') {
+      cls += ' bare';
+    } else {
+      cls += ' chip ' + (style === 'm3' ? 'accent' : 'white');
+    }
+    return '<span class="' + cls + '" title="' + app.name + '">' + app.mono + '</span>';
+  }
+
+  function artTile(art, variant, app, style) {
+    var bg = art ? ' style="background:' + art + '"' : '';
+    var badge = (variant === 'A' && app) ? monoIcon(app, style, true) : '';
+    return '<div class="art-full"' + bg + '>' + ICONS.note + badge + '</div>';
+  }
+  function controls(playing) {
+    return '<div class="controls"><span class="ctl">' + ICONS.prev + '</span>' +
+      '<span class="ctl primary">' + (playing ? ICONS.pause : ICONS.play) + '</span>' +
+      '<span class="ctl">' + ICONS.next + '</span></div>';
+  }
+  function meta(tr) {
+    return '<div class="meta"><div class="title">' + tr.title + '</div>' +
+      '<div class="artist">' + tr.artist + '</div></div>';
+  }
+
+  function widget(variant, style, tr, playing, progress, app) {
+    var pct = Math.round(Math.max(0, Math.min(1, progress)) * 100);
+    var time = '<span class="time">' + timeText(tr, progress) + '</span>';
+    var top = '<div class="top">' + meta(tr) + controls(playing) + '</div>';
+    var crow = '<div class="crow">' + time + '</div>';
+    var bar = '<span class="bar full"><i style="width:' + pct + '%"></i></span>';
+
+    if (variant === 'A') {
+      return '<div class="w vb">' + artTile(tr.art, 'A', app, style) +
+        '<div class="body">' + top + crow + bar + '</div></div>';
+    }
+    if (variant === 'B') {
+      crow = '<div class="crow">' + monoIcon(app, style, false) + time + '</div>';
+      return '<div class="w vb">' + artTile(tr.art, 'B', null, style) +
+        '<div class="body">' + top + crow + bar + '</div></div>';
+    }
+    if (variant === 'C') {
+      bar = '<div class="barrow">' + monoIcon(app, style, false) + '<span class="bar full"><i style="width:' + pct + '%"></i></span></div>';
+      return '<div class="w vb">' + artTile(tr.art, 'C', null, style) +
+        '<div class="body">' + top + crow + bar + '</div></div>';
+    }
+    crow = '<div class="crow between"><span class="appline">' + monoIcon(app, style, false) +
+      '<span class="appname">' + app.name + '</span></span>' + time + '</div>';
+    return '<div class="w vb">' + artTile(tr.art, 'D', null, style) +
+      '<div class="body">' + top + crow + bar + '</div></div>';
+  }
+  function placeholder(title, body) {
+    return '<div class="w ph">' + artTile(null, null, null, null) +
+      '<div class="body"><div class="title">' + title + '</div><div class="artist">' + body + '</div></div></div>';
+  }
+
+  var PLACEMENTS = {
+    A: {
+      label: 'A', name: 'Badge overlaid on the artwork',
+      note: '<b>What it is:</b> a <span class="kbd">22 dp</span> monochrome icon in the bottom-right corner of the album art. <b>Pros:</b> the classic “now playing” position; title, clock and bar stay untouched. <b>Trade-off:</b> covers a small corner of the cover, and bare glyphs (M2) need a dark cover or a chip (M1/M3) to stay readable.'
+    },
+    B: {
+      label: 'B', name: 'Small icon beside the clock',
+      note: '<b>What it is:</b> a <span class="kbd">14–15 dp</span> icon directly left of <span class="kbd">01:01 / 04:52</span> in the right-aligned clock row. <b>Pros:</b> artwork and progress bar untouched; very light. <b>Trade-off:</b> small and tucked in the corner — easy to miss.'
+    },
+    C: {
+      label: 'C', name: 'Icon at the start of the progress bar row',
+      note: '<b>What it is:</b> a <span class="kbd">15 dp</span> icon at the left edge of the bar row, with the bar filling the rest of the width. <b>Pros:</b> sits with the playback elements; artwork untouched; bar stays long. <b>Trade-off:</b> bar is ~<span class="kbd">21 dp</span> shorter.'
+    },
+    D: {
+      label: 'D', name: 'Icon + app name on the left of the clock row',
+      note: '<b>What it is:</b> a <span class="kbd">15 dp</span> icon followed by the app name (<span class="kbd">9.5 sp</span>, ellipsized) on the left of the clock row. <b>Pros:</b> the most explicit. <b>Trade-off:</b> a little extra text; long app names truncate.'
+    }
+  };
+
+  var ui = { option: 'A', style: 'm1', player: 'yt', track: 0, playing: true, progress: TRACKS[0].progress };
+
+  function renderPreview() {
+    var tr = TRACKS[ui.track];
+    var app = APPS[ui.player];
+    document.getElementById('hs-widget').innerHTML = widget(ui.option, ui.style, tr, ui.playing, ui.progress, app);
+
+    var optButtons = document.querySelectorAll('[data-opt]');
+    for (var i = 0; i < optButtons.length; i++) {
+      optButtons[i].setAttribute('aria-pressed', optButtons[i].getAttribute('data-opt') === ui.option ? 'true' : 'false');
+    }
+    var styleButtons = document.querySelectorAll('[data-style]');
+    for (var j = 0; j < styleButtons.length; j++) {
+      styleButtons[j].setAttribute('aria-pressed', styleButtons[j].getAttribute('data-style') === ui.style ? 'true' : 'false');
+    }
+    document.getElementById('player-select').value = ui.player;
+    var toggle = document.getElementById('play-toggle');
+    toggle.textContent = ui.playing ? 'State: playing — show paused' : 'State: paused — show playing';
+    toggle.setAttribute('aria-pressed', ui.playing ? 'false' : 'true');
+    document.getElementById('progress-range').value = String(Math.round(ui.progress * 100));
+    document.getElementById('progress-pct').textContent = Math.round(ui.progress * 100) + '%';
+    document.getElementById('preview-cap').textContent = 'Placement ' + ui.option + ' · ' + STYLES[ui.style].label + ' (' + STYLES[ui.style].title + ') · ' +
+      app.name + ' · ' + (ui.playing ? 'playing' : 'paused') + ' · ' + timeText(tr, ui.progress) + ' · 4×1 mock at 376 × 90 dp';
+
+    renderPlacements();
+    renderStyles();
+    renderPlayerExamples();
+    renderStates();
+  }
+
+  function renderPlacements() {
+    var tr = TRACKS[0];
+    var app = APPS[ui.player];
+    var order = ['A', 'B', 'C', 'D'];
+    var html = '';
+    for (var i = 0; i < order.length; i++) {
+      var p = PLACEMENTS[order[i]];
+      html += '<div class="opt"><div class="opt-head"><span class="opt-badge">' + p.label + '</span>' +
+        '<span class="opt-name">' + p.name + '</span></div>' +
+        '<div class="stage">' + widget(order[i], ui.style, tr, true, tr.progress, app) + '</div>' +
+        '<p class="opt-note">' + p.note + '</p></div>';
+    }
+    document.getElementById('placements').innerHTML = html;
+  }
+
+  function renderStyles() {
+    var tr = TRACKS[0];
+    var app = APPS[ui.player];
+    var order = ['m1', 'm2', 'm3'];
+    for (var i = 0; i < order.length; i++) {
+      document.getElementById('style-' + order[i]).innerHTML = widget(ui.option, order[i], tr, true, tr.progress, app);
+    }
+  }
+
+  function renderPlayerExamples() {
+    var tr = TRACKS[0];
+    var order = ['yt', 'tidal', 'spotify'];
+    var html = '';
+    for (var i = 0; i < order.length; i++) {
+      var app = APPS[order[i]];
+      html += '<div class="state"><div class="state-label">' + monoIcon(app, ui.style, false) + app.name + '</div>' +
+        '<div class="stage">' + widget(ui.option, ui.style, tr, true, tr.progress, app) + '</div></div>';
+    }
+    document.getElementById('player-examples').innerHTML = html;
+  }
+
+  function renderStates() {
+    var longTrack = { title: 'Left For Denver (Part 6 Of 10)', artist: 'The Lumineers', art: null, duration: 197, progress: 0.81 };
+    var states = [
+      { label: 'Long title + no artwork (YouTube Music)', html: widget(ui.option, ui.style, longTrack, true, 0.81, APPS.yt) },
+      { label: 'Paused (Spotify)', html: widget(ui.option, ui.style, TRACKS[3], false, TRACKS[3].progress, APPS.spotify) },
+      { label: 'Nothing playing (no session → no app icon)', html: placeholder('Nothing playing', 'Start a track in Spotify, YouTube Music, Tidal or any player') },
+      { label: 'Notification access not granted (tap opens the app)', html: placeholder('Show what’s playing', 'Tap to allow notification access') }
+    ];
+    var html = '';
+    for (var s = 0; s < states.length; s++) {
+      html += '<div class="state"><div class="state-label">' + states[s].label + '</div>' +
+        '<div class="stage">' + states[s].html + '</div></div>';
+    }
+    document.getElementById('states').innerHTML = html;
+  }
+
+  var optButtons = document.querySelectorAll('[data-opt]');
+  for (var i = 0; i < optButtons.length; i++) {
+    optButtons[i].addEventListener('click', function () {
+      ui.option = this.getAttribute('data-opt');
+      renderPreview();
+    });
+  }
+  var styleButtons = document.querySelectorAll('[data-style]');
+  for (var j = 0; j < styleButtons.length; j++) {
+    styleButtons[j].addEventListener('click', function () {
+      ui.style = this.getAttribute('data-style');
+      renderPreview();
+    });
+  }
+  document.getElementById('player-select').addEventListener('change', function () {
+    ui.player = this.value;
+    renderPreview();
+  });
+  document.getElementById('play-toggle').addEventListener('click', function () {
+    ui.playing = !ui.playing;
+    renderPreview();
+  });
+  document.getElementById('progress-range').addEventListener('input', function () {
+    ui.progress = Math.max(0, Math.min(100, parseInt(this.value, 10) || 0)) / 100;
+    renderPreview();
+  });
+
+  renderPreview();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media Widget — round 4c: A + M2 badge shadow treatments</title>
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--background, #ffffff);
+    color: var(--foreground, #171717);
+    font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  h1 { font-size: 19px; line-height: 1.25; margin: 2px 0 4px; font-weight: 700; }
+  .lede { margin: 0 0 12px; font-size: 13px; color: var(--muted-foreground, #666); }
+  .lede b { color: var(--foreground, #171717); }
+  .panel {
+    background: var(--card, #ffffff);
+    color: var(--card-foreground, #171717);
+    border: 1px solid var(--border, #e4e4e7);
+    border-radius: var(--radius, 12px);
+    padding: 16px;
+    margin: 0 0 12px;
+    box-sizing: border-box;
+  }
+  .panel h2 { font-size: 14px; margin: 0 0 4px; font-weight: 700; }
+  .panel .sub { font-size: 12.5px; color: var(--muted-foreground, #666); margin: 0 0 12px; }
+  .note-list { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--muted-foreground, #666); }
+  .note-list li { margin: 3px 0; }
+  .note-list b { color: var(--foreground, #171717); font-weight: 600; }
+  .kbd { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 12px; background: var(--secondary, #f2f2f4); color: var(--secondary-foreground, #171717); padding: 1px 5px; border-radius: 5px; }
+
+  /* ---------- comparison grid ---------- */
+  .grid { display: grid; grid-template-columns: 118px repeat(3, 1fr); gap: 10px 8px; align-items: center; }
+  .grid .head { font-size: 12px; font-weight: 700; line-height: 1.25; }
+  .grid .head span { display: block; font-size: 10.5px; font-weight: 500; color: var(--muted-foreground, #666); margin-top: 2px; }
+  .grid .rowlab { font-size: 12px; color: var(--muted-foreground, #666); line-height: 1.3; }
+  .grid .rowlab b { display: block; color: var(--foreground, #171717); font-weight: 600; }
+  .grid .cell { display: flex; justify-content: center; }
+  .divider { grid-column: 1 / -1; height: 1px; background: var(--border, #e4e4e7); margin: 4px 0; }
+
+  /* artwork tile (same geometry as the widget: 90 dp square, rounded-left 24 dp, square right edge) */
+  .arttile {
+    position: relative; flex: 0 0 auto;
+    width: 90px; height: 90px;
+    border-radius: 24px 0 0 24px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0,0,0,.22);
+  }
+  .arttile.big { width: 180px; height: 180px; border-radius: 48px 0 0 48px; }
+
+  /* badge: bare monochrome glyph, bottom-right of artwork (6 dp inset, 22 dp) */
+  .badge {
+    position: absolute; right: 6px; bottom: 6px;
+    width: 22px; height: 22px;
+    display: flex; align-items: center; justify-content: center;
+    color: #ffffff;
+  }
+  .arttile.big .badge { right: 12px; bottom: 12px; width: 44px; height: 44px; }
+  .badge svg { width: 100%; height: 100%; display: block; position: relative; }
+  .badge .scrim {
+    position: absolute; inset: -6px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,0,0,.46) 0%, rgba(0,0,0,.30) 46%, rgba(0,0,0,0) 72%);
+  }
+  .arttile.big .badge .scrim { inset: -12px; }
+
+  /* ---------- widget mock ---------- */
+  .stage {
+    border-radius: 18px;
+    padding: 16px;
+    background:
+      radial-gradient(110% 90% at 12% 0%, #3b4b6d 0%, rgba(59,75,109,0) 60%),
+      linear-gradient(160deg, #2a3350 0%, #38425e 50%, #232b42 100%);
+    box-sizing: border-box;
+  }
+  .stage .w { max-width: 396px; margin: 0 auto; }
+  .w {
+    display: flex; align-items: center;
+    width: 100%; height: 90px;
+    box-sizing: border-box;
+    border-radius: 24px;
+    padding: 0;
+    overflow: hidden;
+    position: relative;
+    background: #14141b;
+    box-shadow: 0 10px 24px rgba(0,0,0,.35);
+  }
+  .w .artfull {
+    width: 90px; height: 90px; flex: 0 0 auto;
+    position: relative;
+    border-radius: 24px 0 0 24px;
+    overflow: hidden;
+  }
+  .w .body {
+    flex: 1 1 auto; min-width: 0;
+    margin: 0 14px 0 12px;
+    display: flex; flex-direction: column; justify-content: center;
+    gap: 4px;
+  }
+  .w .top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .w .meta { flex: 1 1 auto; min-width: 0; }
+  .w .title { font-size: 15px; font-weight: 700; line-height: 1.2; color: #f5f5fa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w .artist { font-size: 11.5px; line-height: 1.25; color: #b0b0c0; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w .controls { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .w .ctl { width: 30px; height: 30px; border-radius: 50%; background: #2a2a35; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+  .w .ctl svg { width: 15px; height: 15px; fill: #fff; }
+  .w .ctl.primary { width: 34px; height: 34px; background: #7c5cff; }
+  .w .ctl.primary svg { width: 17px; height: 17px; }
+  .w .crow { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
+  .w .time { font-size: 9.5px; line-height: 1; color: #b0b0c0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .w .bar { width: 100%; height: 4px; border-radius: 2px; background: #2e2e3a; overflow: hidden; }
+  .w .bar i { display: block; height: 100%; border-radius: 2px; background: #7c5cff; }
+  .ex { margin: 0 0 14px; }
+  .ex:last-child { margin-bottom: 0; }
+  .ex-label { font-size: 11.5px; font-weight: 600; color: var(--muted-foreground, #666); margin: 0 0 6px; }
+</style>
+</head>
+<body>
+
+<h1>Media Widget — round 4c: A + M2 badge, shadow treatments</h1>
+<p class="lede">You picked <b>A + M2</b>: a bare white monochrome app glyph in the bottom-right corner of the artwork (22 dp badge, 6 dp inset). This is a quick test of the <b>dark treatment underneath the white glyph</b> on four kinds of cover — near-white, bright gradient, busy black/white and dark. <b>S1</b> is what the round-4b mock showed, <b>S2</b> is what I proposed (≈1 px dark outline + ≈2 px offset shadow at ~70 % black), <b>S3</b> is the heavier fallback (stronger outline/shadow + a very subtle dark scrim). All badges are shown at real size (22 dp), plus a 2× zoom below.</p>
+
+<section class="panel" aria-label="Shadow treatments grid">
+  <h2>Badge at real size (22 dp) on different covers</h2>
+  <p class="sub">Same glyph shape (YouTube Music stand-in) in every cell, so only the cover and the shadow treatment change.</p>
+  <div class="grid" id="grid-small"></div>
+</section>
+
+<section class="panel" aria-label="Zoomed comparison">
+  <h2>2× zoom — near-white cover and busy cover</h2>
+  <p class="sub">The hard cases: a white glyph on near-white artwork, and on high-contrast black/white artwork.</p>
+  <div class="grid" id="grid-big"></div>
+</section>
+
+<section class="panel" aria-label="Full widget examples">
+  <h2>Full widget with S2 (proposed) — real size</h2>
+  <p class="sub">The chosen placement/style in the actual 4×1 widget, one per cover type (stand-in glyphs; real app icons in the widget).</p>
+  <div id="examples"></div>
+</section>
+
+<section class="panel" aria-label="Notes">
+  <h2>What the three treatments are</h2>
+  <ul class="note-list">
+    <li><b>S1 · Soft shadow (round-4b mock):</b> white glyph + 1 px offset, ~1 px blur shadow at 85 % black. Fine on dark and mid-tone covers; on a near-white cover the thin shadow is visibly the only thing separating glyph from background.</li>
+    <li><b>S2 · Outline + offset shadow (proposed start):</b> white glyph over a ~1 px dark outline (~76 % black) plus a ~2 px down offset, slightly blurred shadow (~68 % black). The outline keeps the glyph's edges crisp on white artwork; the offset shadow lifts it off brighter/busy areas without adding a chip or darkening the cover. In Android this is easy to bake into the 22 dp badge bitmap — e.g. draw a dark silhouette with <span class="kbd">Paint.setShadowLayer</span> / a dilated dark copy underneath, then the white glyph on top (it's one small bitmap swapped via the existing partial updates).</li>
+    <li><b>S3 · Stronger + subtle scrim (fallback):</b> heavier outline/shadow plus a soft dark radial scrim (~30–46 % black fading out) behind the glyph. Reads clearly on white covers, but you start to notice a dark halo on the artwork — that's why I'd only use it if S2 still feels weak during phone testing.</li>
+    <li><b>My suggestion:</b> start with <b>S2</b>. On the near-white and busy covers it stays legible while still reading as a “bare glyph on the cover”, and we can still tune it up or down after seeing it on your phone.</li>
+  </ul>
+</section>
+
+<script>
+(function () {
+  var ICONS = {
+    prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>',
+    next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>',
+    note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55c-.59-.34-1.27-.54-1.999-.54-2.209 0-4 1.79-4 4s1.791 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>'
+  };
+
+  /* Single-colour stand-in glyphs (shapes only; the badge SVG wraps them with the shadow filter). */
+  var SHAPES = {
+    yt: '<circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 8.5l6.2 3.5-6.2 3.5z" fill="currentColor"/>',
+    tidal: '<path d="M3.2 8.8L6.8 5.2l3.6 3.6L6.8 12.4z M8.4 8.8L12 5.2l3.6 3.6L12 12.4z M13.6 8.8L17.2 5.2l3.6 3.6-3.6 3.6z M8.4 15.6l3.6-3.6 3.6 3.6-3.6 3.6z" fill="currentColor"/>',
+    spotify: '<path d="M6.8 9.4c3.4-.9 7-.5 9.9 1.1M7.4 12.5c2.8-.7 5.7-.4 8.1.9M8 15.4c2.1-.5 4.2-.3 6 .7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
+  };
+
+  var FILTERS = {
+    s1:
+      '<feDropShadow dx="0" dy="1" stdDeviation="1.1" flood-color="#000000" flood-opacity="0.85"/>',
+    s2:
+      '<feMorphology in="SourceAlpha" operator="dilate" radius="1" result="dil"/>' +
+      '<feOffset in="dil" dx="0" dy="2" result="off"/>' +
+      '<feGaussianBlur in="off" stdDeviation="1.3" result="soft"/>' +
+      '<feFlood flood-color="#000000" flood-opacity="0.68" result="c1"/>' +
+      '<feComposite in="c1" in2="soft" operator="in" result="shadow"/>' +
+      '<feFlood flood-color="#000000" flood-opacity="0.76" result="c2"/>' +
+      '<feComposite in="c2" in2="dil" operator="in" result="outline"/>' +
+      '<feMerge><feMergeNode in="shadow"/><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/></feMerge>',
+    s3:
+      '<feMorphology in="SourceAlpha" operator="dilate" radius="1.35" result="dil"/>' +
+      '<feOffset in="dil" dx="0" dy="2.4" result="off"/>' +
+      '<feGaussianBlur in="off" stdDeviation="1.7" result="soft"/>' +
+      '<feFlood flood-color="#000000" flood-opacity="0.82" result="c1"/>' +
+      '<feComposite in="c1" in2="soft" operator="in" result="shadow"/>' +
+      '<feFlood flood-color="#000000" flood-opacity="0.88" result="c2"/>' +
+      '<feComposite in="c2" in2="dil" operator="in" result="outline"/>' +
+      '<feMerge><feMergeNode in="shadow"/><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/></feMerge>'
+  };
+
+  var uid = 0;
+  function badge(glyphKey, treatment) {
+    uid++;
+    var id = 'bdg-' + treatment + '-' + uid;
+    var scrim = treatment === 's3' ? '<span class="scrim"></span>' : '';
+    return '<span class="badge">' + scrim +
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<defs><filter id="' + id + '" x="-70%" y="-70%" width="240%" height="240%">' + FILTERS[treatment] + '</filter></defs>' +
+      '<g filter="url(#' + id + ')" style="color:#ffffff">' + SHAPES[glyphKey] + '</g>' +
+      '</svg></span>';
+  }
+
+  var COVERS = [
+    {
+      key: 'white', name: 'Near-white cover',
+      note: 'bright, low contrast', glyph: 'yt',
+      bg: 'linear-gradient(150deg,#faf9f5 0%,#efece3 55%,#ddd8cb 100%)'
+    },
+    {
+      key: 'bright', name: 'Bright gradient',
+      note: 'saturated mid-tone', glyph: 'tidal',
+      bg: 'linear-gradient(135deg,#ff5e62 0%,#ff8a5c 35%,#7c5cff 100%)'
+    },
+    {
+      key: 'busy', name: 'Busy black &amp; white',
+      note: 'high contrast detail', glyph: 'spotify',
+      bg: 'repeating-conic-gradient(from 18deg at 42% 38%, #f4f4f4 0 14deg, #0f0f12 14deg 28deg), radial-gradient(circle at 70% 70%, #fff 0 12%, transparent 13%), #17171c'
+    },
+    {
+      key: 'dark', name: 'Dark cover',
+      note: 'the easy case', glyph: 'yt',
+      bg: 'linear-gradient(140deg,#171922 0%,#2c3346 55%,#4a3a6e 100%)'
+    }
+  ];
+
+  var TREATMENTS = [
+    { key: 's1', label: 'S1 · Soft shadow', sub: 'round-4b mock' },
+    { key: 's2', label: 'S2 · Outline + offset shadow', sub: 'proposed start' },
+    { key: 's3', label: 'S3 · Stronger + subtle scrim', sub: 'fallback' }
+  ];
+
+  function artTile(cover, treatment, big) {
+    return '<div class="arttile' + (big ? ' big' : '') + '" style="background:' + cover.bg + '">' +
+      badge(cover.glyph, treatment) + '</div>';
+  }
+
+  function buildGrid(elId, covers, big) {
+    var html = '<div class="head"></div>';
+    for (var t = 0; t < TREATMENTS.length; t++) {
+      html += '<div class="head">' + TREATMENTS[t].label + '<span>' + TREATMENTS[t].sub + '</span></div>';
+    }
+    for (var c = 0; c < covers.length; c++) {
+      html += '<div class="rowlab"><b>' + covers[c].name + '</b>' + covers[c].note + '</div>';
+      for (var k = 0; k < TREATMENTS.length; k++) {
+        html += '<div class="cell">' + artTile(covers[c], TREATMENTS[k].key, big) + '</div>';
+      }
+      if (c < covers.length - 1) html += '<div class="divider"></div>';
+    }
+    document.getElementById(elId).innerHTML = html;
+  }
+
+  function widget(ex) {
+    var pct = Math.round(ex.progress * 100);
+    return '<div class="w">' +
+      '<div class="artfull" style="background:' + ex.bg + '">' + badge(ex.glyph, 's2') + '</div>' +
+      '<div class="body">' +
+        '<div class="top"><div class="meta"><div class="title">' + ex.title + '</div>' +
+        '<div class="artist">' + ex.artist + '</div></div>' +
+        '<div class="controls"><span class="ctl">' + ICONS.prev + '</span>' +
+        '<span class="ctl primary">' + (ex.playing ? ICONS.pause : ICONS.play) + '</span>' +
+        '<span class="ctl">' + ICONS.next + '</span></div></div>' +
+        '<div class="crow"><span class="time">' + ex.time + '</span></div>' +
+        '<span class="bar"><i style="width:' + pct + '%"></i></span>' +
+      '</div></div>';
+  }
+
+  var EXAMPLES = [
+    {
+      label: 'Near-white cover — “tell me more” / Afar (Tidal)',
+      bg: COVERS[0].bg, glyph: 'tidal', title: 'tell me more', artist: 'Afar',
+      time: '00:06 / 05:22', progress: 0.02, playing: false
+    },
+    {
+      label: 'Bright gradient — “Damn” / Nat Lefkoff (YouTube Music)',
+      bg: COVERS[1].bg, glyph: 'yt', title: 'Damn', artist: 'Nat Lefkoff',
+      time: '01:09 / 04:52', progress: 0.24, playing: true
+    },
+    {
+      label: 'Busy black &amp; white — “Mare Nero” / carbeau (Spotify)',
+      bg: COVERS[2].bg, glyph: 'spotify', title: 'Mare Nero', artist: 'carbeau',
+      time: '00:07 / 03:32', progress: 0.03, playing: true
+    },
+    {
+      label: 'Dark cover — “Roof” / Omeria (Tidal)',
+      bg: COVERS[3].bg, glyph: 'tidal', title: 'Roof', artist: 'Omeria',
+      time: '00:11 / 03:09', progress: 0.06, playing: true
+    }
+  ];
+
+  var examplesHtml = '';
+  for (var e = 0; e < EXAMPLES.length; e++) {
+    examplesHtml += '<div class="ex"><div class="ex-label">' + EXAMPLES[e].label + '</div>' +
+      '<div class="stage">' + widget(EXAMPLES[e]) + '</div></div>';
+  }
+  document.getElementById('examples').innerHTML = examplesHtml;
+
+  buildGrid('grid-small', COVERS, false);
+  buildGrid('grid-big', [COVERS[0], COVERS[2]], true);
+})();
+</script>
+</body>
+</html>
