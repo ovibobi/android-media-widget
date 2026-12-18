@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media Widget — one-row (4×1) designs</title>
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--background, #ffffff);
+    color: var(--foreground, #171717);
+    font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  h1 { font-size: 19px; line-height: 1.25; margin: 2px 0 4px; font-weight: 700; }
+  .lede { margin: 0 0 12px; font-size: 13px; color: var(--muted-foreground, #666); }
+  .panel {
+    background: var(--card, #ffffff);
+    color: var(--card-foreground, #171717);
+    border: 1px solid var(--border, #e4e4e7);
+    border-radius: var(--radius, 12px);
+    padding: 16px;
+    margin: 0 0 12px;
+    box-sizing: border-box;
+  }
+  .panel h2 { font-size: 14px; margin: 0 0 4px; font-weight: 700; }
+  .panel .sub { font-size: 12.5px; color: var(--muted-foreground, #666); margin: 0 0 12px; }
+
+  /* ---------- toolbar ---------- */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 14px; }
+  .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .glabel { font-size: 11.5px; color: var(--muted-foreground, #666); text-transform: uppercase; letter-spacing: .04em; }
+  .tb-btn {
+    font: inherit; font-size: 12.5px; line-height: 1;
+    padding: 7px 10px; border-radius: 8px;
+    border: 1px solid var(--border, #d4d4d8);
+    background: var(--background, #fff);
+    color: var(--foreground, #171717);
+    cursor: pointer; white-space: nowrap;
+  }
+  .tb-btn:hover { border-color: var(--accent, #7c5cff); }
+  .tb-btn[aria-pressed="true"] {
+    background: var(--accent, #7c5cff);
+    color: var(--accent-foreground, #ffffff);
+    border-color: transparent;
+  }
+  select.tb-btn { padding: 6px 8px; }
+
+  /* ---------- mock home screen ---------- */
+  .hs {
+    width: min(100%, 396px);
+    margin: 0 auto;
+    border-radius: 28px;
+    padding: 12px 0 16px;
+    color: #fff;
+    background:
+      radial-gradient(120% 80% at 15% 0%, #3b4b6d 0%, rgba(59,75,109,0) 60%),
+      radial-gradient(90% 65% at 95% 18%, #5c3f88 0%, rgba(92,63,136,0) 55%),
+      linear-gradient(165deg, #11141e 0%, #1a1f2f 45%, #0b0e15 100%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 14px 30px rgba(0,0,0,.28);
+    overflow: hidden;
+  }
+  .hs-status { display: flex; justify-content: space-between; align-items: center; padding: 0 20px; font-size: 11px; font-weight: 600; color: #e9e9f3; }
+  .hs-icons { display: flex; gap: 4px; align-items: center; }
+  .hs-icons i { display: block; width: 11px; height: 9px; border-radius: 2px; background: #e9e9f3; opacity: .9; }
+  .hs-icons i.bat { width: 16px; height: 9px; border-radius: 3px; }
+  .hs-date { padding: 12px 20px 10px; font-size: 13px; font-weight: 600; color: #f0f0fa; text-shadow: 0 1px 4px rgba(0,0,0,.45); }
+  .hs-widget { padding: 0 10px; }
+  .hs-dots { display: flex; justify-content: center; gap: 5px; margin: 18px 0 12px; }
+  .hs-dots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.35); }
+  .hs-dots i.on { background: #fff; width: 14px; border-radius: 3px; }
+  .hs-search { width: 62%; margin: 0 auto 14px; height: 26px; border-radius: 14px; background: rgba(255,255,255,.14); display: flex; align-items: center; gap: 6px; padding: 0 11px; font-size: 10.5px; color: rgba(255,255,255,.75); }
+  .hs-search b { width: 9px; height: 9px; border: 1.5px solid rgba(255,255,255,.75); border-radius: 50%; display: inline-block; }
+  .hs-dock { display: flex; justify-content: center; gap: 16px; }
+  .hs-app { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #fff; }
+  .hs-cap { text-align: center; font-size: 12px; color: var(--muted-foreground, #666); margin: 10px 0 0; }
+
+  /* ---------- stage (home-screen strip around a widget in the options list) ---------- */
+  .stage {
+    border-radius: 18px;
+    padding: 16px;
+    background:
+      radial-gradient(110% 90% at 12% 0%, #3b4b6d 0%, rgba(59,75,109,0) 60%),
+      linear-gradient(160deg, #121622 0%, #1b2030 50%, #0c0f17 100%);
+    box-sizing: border-box;
+  }
+  .stage.light-stage {
+    background: linear-gradient(160deg, #cdd6ea 0%, #e7e2f4 55%, #b7c2dd 100%);
+  }
+  .stage .w { max-width: 396px; margin: 0 auto; }
+
+  /* ---------- widget mock (1 CSS px ≈ 1 dp; 4×1 ≈ 376–396 × 90 dp) ---------- */
+  .w {
+    display: flex; align-items: center;
+    width: 100%; height: 90px;
+    box-sizing: border-box;
+    border-radius: 24px;
+    padding: 0 14px;
+    overflow: hidden;
+    position: relative;
+    font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  }
+  .w.dark {
+    background: #14141b;
+    --w-title: #f5f5fa; --w-sub: #b0b0c0;
+    --w-ctl-bg: #2a2a35; --w-ctl-fg: #ffffff;
+    --w-accent: #7c5cff; --w-track: #2e2e3a; --w-art-bg: #2b2b3a;
+    box-shadow: 0 10px 24px rgba(0,0,0,.35);
+  }
+  .w.light {
+    background: #f4f1fd;
+    --w-title: #1c1a26; --w-sub: #625d75;
+    --w-ctl-bg: #e6e1f6; --w-ctl-fg: #2b2740;
+    --w-accent: #6d4df2; --w-track: #d9d3ec; --w-art-bg: #e2dcf3;
+    box-shadow: 0 8px 20px rgba(40,25,90,.16);
+  }
+  .w .art {
+    width: 52px; height: 52px; border-radius: 14px;
+    flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+    background: var(--w-art-bg);
+  }
+  .w .art svg, .w .art-full svg { width: 24px; height: 24px; fill: #ffffff; }
+  .w .meta {
+    flex: 1 1 auto; min-width: 0;
+    margin: 0 10px 0 12px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .w .title {
+    font-size: 16px; font-weight: 700; line-height: 1.2; color: var(--w-title);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .w .artist {
+    font-size: 12px; line-height: 1.25; color: var(--w-sub); margin-top: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .w .controls { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .w .ctl {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--w-ctl-bg);
+    display: flex; align-items: center; justify-content: center;
+    flex: 0 0 auto;
+  }
+  .w .ctl svg { width: 16px; height: 16px; fill: var(--w-ctl-fg); }
+  .w .ctl.primary { width: 36px; height: 36px; background: var(--w-accent); }
+  .w .ctl.primary svg { width: 18px; height: 18px; fill: #ffffff; }
+
+  /* option B: with slim progress bar + elapsed / total */
+  .w.optB .title { font-size: 15px; }
+  .w.optB .artist { font-size: 11.5px; }
+  .w.optB .controls { gap: 6px; }
+  .w.optB .ctl { width: 30px; height: 30px; }
+  .w.optB .ctl.primary { width: 34px; height: 34px; }
+  .w.optB .ctl svg { width: 15px; height: 15px; }
+  .w.optB .ctl.primary svg { width: 17px; height: 17px; }
+  .w .prow { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .w .bar { flex: 1 1 auto; height: 3px; border-radius: 2px; background: var(--w-track); overflow: hidden; }
+  .w .bar i { display: block; height: 100%; border-radius: 2px; background: var(--w-accent); }
+  .w .time { font-size: 9.5px; line-height: 1; color: var(--w-sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  /* option C: full-bleed artwork on the left */
+  .w.optC { padding: 0; }
+  .w .art-full {
+    width: 90px; height: 90px; flex: 0 0 auto;
+    border-radius: 24px 0 0 24px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--w-art-bg);
+  }
+  .w .art-full svg { width: 30px; height: 30px; }
+  .w.optC .meta { margin: 0 8px 0 12px; }
+  .w.optC .controls { padding-right: 14px; }
+
+  /* placeholder states */
+  .w.ph .title { font-size: 15px; }
+  .w.ph .artist { font-size: 11.5px; white-space: normal; line-height: 1.25; margin-top: 2px; }
+
+  /* ---------- options list ---------- */
+  .opt { margin: 0 0 16px; }
+  .opt:last-child { margin-bottom: 0; }
+  .opt-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+  .badge {
+    width: 22px; height: 22px; border-radius: 6px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+    background: var(--secondary, #f2f2f4); color: var(--secondary-foreground, #171717);
+    border: 1px solid var(--border, #e4e4e7);
+  }
+  .opt-name { font-size: 13.5px; font-weight: 700; }
+  .pill { font-size: 10.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; padding: 3px 7px; border-radius: 999px; background: #7c5cff; color: #fff; }
+  .opt-note { font-size: 12.5px; color: var(--muted-foreground, #666); margin: 8px 0 0; }
+  .opt-note b { color: var(--foreground, #171717); font-weight: 600; }
+
+  /* ---------- states grid ---------- */
+  .state { margin: 0 0 14px; }
+  .state:last-child { margin-bottom: 0; }
+  .state-label { font-size: 11.5px; font-weight: 600; color: var(--muted-foreground, #666); margin: 0 0 6px; }
+  .note-list { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--muted-foreground, #666); }
+  .note-list li { margin: 2px 0; }
+  .kbd { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 12px; background: var(--secondary, #f2f2f4); color: var(--secondary-foreground, #171717); padding: 1px 5px; border-radius: 5px; }
+</style>
+</head>
+<body>
+
+<h1>Media Widget — one-row (4×1) explorations</h1>
+<p class="lede">Mocked at 1:1 for a 4×1 home-screen cell: about <b>376 × 90 dp</b> (the current widget is 4×2, roughly twice as tall). The wallpaper, status bar and dock are only a backdrop — only the widget is being designed.</p>
+
+<section class="panel" aria-label="Interactive preview">
+  <h2>Live preview</h2>
+  <p class="sub">Switch the option, try a different track (including a long title and a no-artwork case), and toggle playing / paused.</p>
+
+  <div class="toolbar">
+    <div class="group" role="group" aria-label="Widget option">
+      <span class="glabel">Option</span>
+      <button type="button" class="tb-btn" data-opt="A" aria-pressed="true">A · Classic</button>
+      <button type="button" class="tb-btn" data-opt="B" aria-pressed="false">B · Progress</button>
+      <button type="button" class="tb-btn" data-opt="C" aria-pressed="false">C · Full-bleed art</button>
+      <button type="button" class="tb-btn" data-opt="D" aria-pressed="false">D · Light</button>
+    </div>
+    <div class="group">
+      <span class="glabel">Track</span>
+      <select id="track-select" class="tb-btn" aria-label="Sample track">
+        <option value="0">Damn — Nat Lefkoff</option>
+        <option value="1">Roof — Omeria</option>
+        <option value="2">Left For Denver (Part 6 Of 10) — The Lumineers</option>
+        <option value="3">Neon Lights — Demo Artist (no artwork)</option>
+      </select>
+    </div>
+    <div class="group">
+      <button type="button" id="play-toggle" class="tb-btn" aria-pressed="false">State: playing — show paused</button>
+    </div>
+  </div>
+
+  <div class="hs">
+    <div class="hs-status"><span>15:25</span><span class="hs-icons"><i></i><i></i><i></i><i class="bat"></i></span></div>
+    <div class="hs-date">Fri, Dec 18</div>
+    <div class="hs-widget" id="hs-widget" aria-live="polite"></div>
+    <div class="hs-dots"><i class="on"></i><i></i></div>
+    <div class="hs-search"><b></b>Search</div>
+    <div class="hs-dock">
+      <span class="hs-app" style="background:#34a853">P</span>
+      <span class="hs-app" style="background:#4285f4">M</span>
+      <span class="hs-app" style="background:#ea4335">Y</span>
+      <span class="hs-app" style="background:#8a63f5">♪</span>
+    </div>
+  </div>
+  <p class="hs-cap" id="preview-cap"></p>
+</section>
+
+<section class="panel" aria-label="Options at a glance">
+  <h2>Options at a glance</h2>
+  <p class="sub">Same sample track on each: artwork, “Damn” / “Nat Lefkoff”.</p>
+
+  <div class="opt">
+    <div class="opt-head"><span class="badge">A</span><span class="opt-name">Compact classic</span><span class="pill">Recommended</span></div>
+    <div class="stage" id="opt-A"></div>
+    <p class="opt-note"><b>What it is:</b> the current widget tightened to one row — 52 dp rounded artwork, title + artist, and circular previous / play-pause / next buttons. <b>Why:</b> the roomiest text area and the least cramped controls; no time text to squeeze in. Closest to what is already on your home screen.</p>
+  </div>
+
+  <div class="opt">
+    <div class="opt-head"><span class="badge">B</span><span class="opt-name">Compact + progress</span></div>
+    <div class="stage" id="opt-B"></div>
+    <p class="opt-note"><b>What it is:</b> same as A plus a slim progress bar and self-ticking <span class="kbd">1:02 / 4:52</span> text under the artist; artwork and buttons are slightly smaller to make room. <b>Trade-off:</b> keeps progress visible on the widget, but text truncates sooner and the row is denser.</p>
+  </div>
+
+  <div class="opt">
+    <div class="opt-head"><span class="badge">C</span><span class="opt-name">Full-bleed artwork</span></div>
+    <div class="stage" id="opt-C"></div>
+    <p class="opt-note"><b>What it is:</b> album art fills the full height on the left edge (like a mini-player), with title, artist and controls to the right. <b>Trade-off:</b> strongest visual, shows album art off best, but the text column is ~44 dp narrower than A and the button row sits closer to the text.</p>
+  </div>
+
+  <div class="opt">
+    <div class="opt-head"><span class="badge">D</span><span class="opt-name">Light theme</span></div>
+    <div class="stage light-stage" id="opt-D"></div>
+    <p class="opt-note"><b>What it is:</b> layout A in a light palette (soft off-white card, dark text, same purple accent) for a brighter home screen. <b>Trade-off:</b> the current widget is dark-only; a light look needs either “always light” or following the system light/dark setting.</p>
+  </div>
+</section>
+
+<section class="panel" aria-label="States">
+  <h2>States (using Option A)</h2>
+  <p class="sub">How the recommended layout handles the other states, including truncation and the no-artwork placeholder.</p>
+  <div id="states"></div>
+</section>
+
+<section class="panel" aria-label="Notes">
+  <h2>Practical notes</h2>
+  <ul class="note-list">
+    <li><b>Height:</b> 4×1 cells usually land between ~84 and ~96 dp depending on the launcher grid; Option A has enough vertical slack for that range. A very short cell (~72 dp) would favor C or a smaller 48 dp artwork tile in A.</li>
+    <li><b>Width:</b> in practice a 4×1 widget spans the same width as the current 4×2 card (~380 dp on your phone), so the horizontal budget is what you see here.</li>
+    <li><b>Updates:</b> the fix from the last round stays — the widget redraws only on real media events (track, artwork, play/pause, controls, session) and the elapsed clock ticks by itself; no once-per-second refresh.</li>
+    <li><b>HTML vs. Glance:</b> this page approximates the layout; Glance can render all four (text, images, clip/rounded corners, circular backgrounds, the nested Chronometer for B’s time text).</li>
+  </ul>
+</section>
+
+<script>
+(function () {
+  var ICONS = {
+    prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>',
+    next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>',
+    note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>'
+  };
+
+  var TRACKS = [
+    { title: 'Damn', artist: 'Nat Lefkoff', art: 'linear-gradient(135deg,#ff5e62,#7c5cff)', time: '1:02', duration: '4:52', progress: 0.21 },
+    { title: 'Roof', artist: 'Omeria', art: 'linear-gradient(135deg,#1f3b4d,#c98a5b)', time: '0:12', duration: '3:09', progress: 0.06 },
+    { title: 'Left For Denver (Part 6 Of 10)', artist: 'The Lumineers', art: 'linear-gradient(135deg,#e8e0d0,#b8a98f)', time: '2:41', duration: '3:17', progress: 0.81 },
+    { title: 'Neon Lights', artist: 'Demo Artist', art: null, time: '0:02', duration: '3:00', progress: 0.01 }
+  ];
+
+  function artTile(art, cls) {
+    var style = art ? ' style="background:' + art + '"' : '';
+    return '<div class="' + cls + '"' + style + '>' + ICONS.note + '</div>';
+  }
+
+  function widget(option, tr, playing) {
+    var theme = option === 'D' ? 'light' : 'dark';
+    var controls = '<span class="ctl">' + ICONS.prev + '</span>' +
+      '<span class="ctl primary">' + (playing ? ICONS.pause : ICONS.play) + '</span>' +
+      '<span class="ctl">' + ICONS.next + '</span>';
+    var progressRow = '';
+    if (option === 'B') {
+      var pct = Math.round((playing ? tr.progress : 0.46) * 100);
+      progressRow = '<div class="prow"><span class="bar"><i style="width:' + pct + '%"></i></span>' +
+        '<span class="time">' + (playing ? tr.time : '0:46') + ' / ' + tr.duration + '</span></div>';
+    }
+    var meta = '<div class="meta"><div class="title">' + tr.title + '</div>' +
+      '<div class="artist">' + tr.artist + '</div>' + progressRow + '</div>';
+    if (option === 'C') {
+      return '<div class="w ' + theme + ' optC">' + artTile(tr.art, 'art-full') + meta +
+        '<div class="controls">' + controls + '</div></div>';
+    }
+    return '<div class="w ' + theme + ' opt' + option + '">' + artTile(tr.art, 'art') + meta +
+      '<div class="controls">' + controls + '</div></div>';
+  }
+
+  function placeholder(title, body) {
+    return '<div class="w dark ph"><div class="art">' + ICONS.note + '</div>' +
+      '<div class="meta"><div class="title">' + title + '</div><div class="artist">' + body + '</div></div></div>';
+  }
+
+  var ui = { option: 'A', track: 0, playing: true };
+
+  function renderPreview() {
+    var tr = TRACKS[ui.track];
+    document.getElementById('hs-widget').innerHTML = widget(ui.option, tr, ui.playing);
+    var buttons = document.querySelectorAll('[data-opt]');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].setAttribute('aria-pressed', buttons[i].getAttribute('data-opt') === ui.option ? 'true' : 'false');
+    }
+    document.getElementById('track-select').value = String(ui.track);
+    var toggle = document.getElementById('play-toggle');
+    toggle.textContent = ui.playing ? 'State: playing — show paused' : 'State: paused — show playing';
+    toggle.setAttribute('aria-pressed', ui.playing ? 'false' : 'true');
+    var cap = document.getElementById('preview-cap');
+    cap.textContent = 'Option ' + ui.option + ' · ' + (ui.option === 'D' ? 'light theme' : 'dark theme') +
+      ' · ' + (ui.playing ? 'playing' : 'paused') + ' · 4×1 mock at 376 × 90 dp';
+  }
+
+  var optButtons = document.querySelectorAll('[data-opt]');
+  for (var i = 0; i < optButtons.length; i++) {
+    optButtons[i].addEventListener('click', function () {
+      ui.option = this.getAttribute('data-opt');
+      renderPreview();
+    });
+  }
+  document.getElementById('track-select').addEventListener('change', function () {
+    ui.track = parseInt(this.value, 10) || 0;
+    renderPreview();
+  });
+  document.getElementById('play-toggle').addEventListener('click', function () {
+    ui.playing = !ui.playing;
+    renderPreview();
+  });
+
+  // Static options list
+  var order = ['A', 'B', 'C', 'D'];
+  for (var k = 0; k < order.length; k++) {
+    document.getElementById('opt-' + order[k]).innerHTML = widget(order[k], TRACKS[0], true);
+  }
+
+  // States for option A
+  var states = [
+    { label: 'Playing', html: widget('A', TRACKS[0], true) },
+    { label: 'Paused (tapping the button resumes)', html: widget('A', TRACKS[0], false) },
+    { label: 'Long title + no artwork (truncates with an ellipsis)', html: widget('A', TRACKS[3], true).replace('Neon Lights', 'Left For Denver (Part 6 Of 10)').replace('Demo Artist', 'The Lumineers') },
+    { label: 'Nothing playing (tap opens the app)', html: placeholder('Nothing playing', 'Start a track in Spotify, YouTube Music, Tidal or any player') },
+    { label: 'Notification access not granted (tap opens the app)', html: placeholder('Show what’s playing', 'Tap to allow notification access') }
+  ];
+  var host = document.getElementById('states');
+  var html = '';
+  for (var s = 0; s < states.length; s++) {
+    html += '<div class="state"><div class="state-label">' + states[s].label + '</div>' +
+      '<div class="stage">' + states[s].html + '</div></div>';
+  }
+  host.innerHTML = html;
+
+  renderPreview();
+})();
+</script>
+</body>
+</html>
