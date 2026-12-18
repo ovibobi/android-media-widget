@@ -11,6 +11,10 @@
     <string name="widget_music_note">Music</string>
     <string name="widget_album_art">Album art</string>
     <string name="widget_playing_app">Playing app</string>
+    <string name="widget_preview_title">Song title</string>
+    <string name="widget_preview_artist">Artist name</string>
+    <string name="widget_preview_time_elapsed">01:12</string>
+    <string name="widget_preview_time_total">" / 03:45"</string>
     <string name="widget_unknown_title">Unknown track</string>
     <string name="widget_unknown_artist">Unknown artist</string>
     <string name="widget_need_access_title">Show what\'s playing</string>

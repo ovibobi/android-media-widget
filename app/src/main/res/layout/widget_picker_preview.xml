@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+    Static 4×1 preview shown in the launcher's widget picker (android:previewLayout, API 31+;
+    android:previewImage is the bitmap fallback for older launchers). It mirrors the live widget
+    layout in media_widget_root.xml: full-bleed artwork with the playing-app badge, title/artist +
+    controls, right-aligned clock and full-width progress bar.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card_bg"
+    android:clipToOutline="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:layout_width="90dp"
+            android:layout_height="match_parent"
+            android:background="@drawable/widget_preview_art"
+            android:clipToOutline="true">
+
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_gravity="bottom|end"
+                android:contentDescription="@string/widget_playing_app"
+                android:scaleType="fitCenter"
+                android:src="@drawable/widget_preview_badge" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="@string/widget_preview_title"
+                        android:textColor="#F5F5FA"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="@string/widget_preview_artist"
+                        android:textColor="#B0B0C0"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/widget_control_bg"
+                    android:contentDescription="@string/widget_previous"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_skip_previous" />
+
+                <ImageView
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/widget_control_primary_bg"
+                    android:contentDescription="@string/widget_pause"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_pause" />
+
+                <ImageView
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/widget_control_bg"
+                    android:contentDescription="@string/widget_next"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_skip_next" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="end"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="@string/widget_preview_time_elapsed"
+                    android:textColor="#B0B0C0"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="@string/widget_preview_time_total"
+                    android:textColor="#B0B0C0"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <ProgressBar
+                style="@android:style/Widget.ProgressBar.Horizontal"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:layout_marginTop="3dp"
+                android:max="1000"
+                android:progress="320"
+                android:progressDrawable="@drawable/widget_progress_drawable" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

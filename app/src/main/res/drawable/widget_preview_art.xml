@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sample album-art tile for the widget-picker preview: gradient cover, rounded on the left to
+     match the card corners, with the music-note glyph centered (same look as the mockups). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners
+                android:bottomLeftRadius="24dp"
+                android:bottomRightRadius="0dp"
+                android:topLeftRadius="24dp"
+                android:topRightRadius="0dp" />
+            <gradient
+                android:angle="315"
+                android:centerColor="#FF8A5C"
+                android:endColor="#7C5CFF"
+                android:startColor="#FF5E62"
+                android:type="linear" />
+        </shape>
+    </item>
+    <item
+        android:width="30dp"
+        android:height="30dp"
+        android:drawable="@drawable/ic_music_note"
+        android:gravity="center" />
+</layer-list>

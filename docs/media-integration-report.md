@@ -440,3 +440,37 @@ Owner's final pick: **O2 · soft halo**.
 | Instrumented tests (emulator API 36) | `connectedDebugAndroidTest`: 4 tests, 0 failures, 0 skipped (badge test now expects the 34 dp-equivalent bitmap size) |
 | Dumped badge bitmap (phone, Tidal's real monochrome layer, 95×95 px at density 2.79) | 4× zoom shows a symmetric soft dark halo all around the white diamond glyph (fading evenly on top, bottom, left and right), matching the round-4e O2 mock; saved as `app/build/outputs/screenshots/phone_widget_app_badge_o2_bitmap_zoom4.png`. |
 | Phone (Xiaomi 17 Ultra, HyperOS, Android 17) with Tidal, white cover "Are You OK?" | Halo visible all around Tidal's monochrome glyph on the white album art (previously only a thin rim on some sides); captured both playing and paused states, badge updates in place, no layout shift. Both README screenshots refreshed from these captures: `docs/screenshots/widget-playing.png` ("Are You OK?" playing, 01:44 / 04:05) and `docs/screenshots/widget-paused.png` ("Are You OK?" paused, 01:43 / 04:05); originals kept as `app/build/outputs/screenshots/phone_widget_app_badge_o2_playing_white.png` and `phone_widget_app_badge_o2_paused_white.png`. |
+
+## Follow-up: widget-picker preview shows the real layout (2026-12-18)
+
+### What changed
+
+The launcher's widget picker used to show only the app icon (no `previewLayout` / `previewImage`
+in the provider info). Now it shows the actual one-row widget design:
+
+- `res/layout/widget_picker_preview.xml` — static 4×1 `RemoteViews`-safe layout mirroring
+  `media_widget_root.xml`: dark 24 dp card, full-bleed gradient cover with rounded left corners,
+  sample title/artist ("Song title" / "Artist name"), round prev / pause / next buttons,
+  right-aligned `01:12 / 03:45` clock, 4 dp progress bar at 32 %, and the playing-app badge
+  (music-note fallback glyph with the O2 soft halo) bottom-right of the artwork.
+- `res/drawable/widget_preview_art.xml` — gradient cover tile (`#FF5E62 → #FF8A5C → #7C5CFF`,
+  rounded on the left) with the centered white note glyph.
+- `res/drawable-nodpi/widget_preview_badge.png` (136×136, transparent) — white note glyph with the
+  O2 halo (dilate 1.4, Gaussian σ 2, 62 % black) rendered with the same SVG filter as the round-4e
+  mock; used in the preview layout at 34 dp so the 22 dp glyph sits 6 dp inside the corner.
+- `res/drawable-nodpi/widget_preview_image.png` (752×180, transparent rounded corners) —
+  `previewImage` bitmap fallback for launchers that do not support `previewLayout`
+  (matches the preview layout content; rendered from an HTML replica at 2×).
+- `res/values/strings.xml` — `widget_preview_{title,artist,time_elapsed,time_total}`.
+- `res/xml/media_widget_info.xml` — added `android:previewLayout="@layout/widget_picker_preview"`
+  and `android:previewImage="@drawable/widget_preview_image"`.
+- README/docs updated: the widget-picker limitation is removed and the preview is described.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Build + unit tests | `gradlew assembleDebug testDebugUnitTest assembleDebugAndroidTest` → `BUILD SUCCESSFUL`; `NowPlayingStateTest`: 11 tests, 0 failures |
+| Instrumented tests (emulator API 36) | `connectedDebugAndroidTest`: 4 tests, 0 failures, 0 skipped |
+| Phone (Xiaomi 17 Ultra, HyperOS, Android 17) — Home screen edit → Widgets → scroll to Media Widget | The picker tile now shows the real 4×1 widget thumbnail (dark card, gradient note cover with badge, "Song title / Artist name", controls, `01:12 / 03:45`, progress bar) above the "Media Widget 4x1" label instead of the app icon. Captures: `phone_widget_picker_preview.png`, `phone_widget_picker_preview_zoom.png`. |
+| Emulator (Pixel Launcher API 36) — long-press home → Widgets → search "media" → expand Media Widget | Widget picker card shows the same real preview image rendered from the preview layout, with "Media Widget / 4 × 1 / Home-screen media controls for whatever is playing on your phone." below it. Capture: `emu_widget_picker_preview.png`. |

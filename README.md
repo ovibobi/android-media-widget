@@ -47,8 +47,12 @@ app/src/main/res/
   xml/media_widget_info.xml        AppWidgetProviderInfo (4x1 one-row, horizontally resizable, home screen)
   layout/media_widget_root.xml     The widget layout (stable view ids for partial updates)
   layout/media_widget_loading.xml  Placeholder shown until the first full render
+  layout/widget_picker_preview.xml Static 4×1 preview shown in the launcher's widget picker
+  drawable/widget_preview_art.xml  Preview artwork tile (gradient + note glyph)
   drawable/widget_*.xml            Card/artwork/control/progress backgrounds
   drawable/ic_{play,pause,skip_previous,skip_next,music_note}.xml  Widget icons
+  drawable-nodpi/widget_preview_{badge,image}.png  Preview badge (note glyph + halo) and the
+                                   previewImage bitmap fallback for older launchers
 docs/
   screenshots/widget-{playing,paused}.png  The README captures above
 ```
@@ -136,6 +140,9 @@ second) and when pressing play/pause, next or previous. Jetpack Glance is no lon
     yet they show just the elapsed clock and an empty bar.
     Horizontally resizable (`minWidth` 250 dp, `minResizeWidth` 180 dp, `targetCellWidth` 4,
     `targetCellHeight` 1).
+    In the launcher's widget picker it is shown with a static preview of this layout
+    (`previewLayout`, API 31+, with sample "Song title / Artist name" content and the note badge)
+    and a `previewImage` bitmap fallback for older launchers.
 - **App shell**: shows notification-access state (with a button to open the system notification
   access settings) and a live "Now playing" card with the same controls, plus the instructions and
   pin button for adding the widget.
@@ -157,9 +164,7 @@ second) and when pressing play/pause, next or previous. Jetpack Glance is no lon
    new cover bitmap a moment later). The widget updates in place at each step, so the new title
    may be visible for a frame or two with the previous cover until the player supplies the new
    bitmap, at which point the cover is replaced immediately.
-5. **Widget-picker preview** — the launcher picker still shows the app icon rather than a preview
-   layout.
-6. **Optional** — widget configuration activity, per-widget player preference, and upgrading AGP
+5. **Optional** — widget configuration activity, per-widget player preference, and upgrading AGP
    once a release tested against compile SDK 37 is chosen by the official `android` CLI template
    (template currently pins AGP 9.0.1 / Gradle 9.1.0).
 

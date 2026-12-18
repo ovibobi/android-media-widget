@@ -69,6 +69,7 @@ app/src/main/res/
   xml/media_widget_info.xml        AppWidgetProviderInfo (4x1 one-row, horizontally resizable)
   layout/media_widget_root.xml     Widget layout with stable view ids for partial updates
   layout/media_widget_loading.xml  Placeholder shown until the first full render
+  layout/widget_picker_preview.xml Static 4×1 preview shown in the launcher's widget picker
   drawable/widget_*.xml            Card/artwork/control/progress backgrounds
   drawable/ic_{play,pause,skip_previous,skip_next,music_note}.xml  Widget icons
 app/src/test/.../media/NowPlayingStateTest.kt              local JUnit tests (11)
@@ -143,7 +144,8 @@ docs/                            report, engineering log, mockups, README screen
   halo** (softer dark halo all around, no offset).
 - **Pin button in the app shell**: `AppWidgetManager.requestPinAppWidget` (API 26+, launcher
   support checked).
-- **No widget-picker preview layout** (optional `previewLayout` / `previewImage` follow-up).
+- **Widget-picker preview**: the picker now shows a static preview of the real 4×1 layout via
+  `previewLayout` (API 31+) with a `previewImage` bitmap fallback for older launchers.
 - **No seeking**: progress is display-only on the widget and in the app shell.
 - **Git**: the repo was initialised and pushed to GitHub (`ovibobi/media-widget`, private, branch
   `main`) after the initial scaffold. Per the owner's standing rule, commits and pushes are only
@@ -164,6 +166,7 @@ docs/                            report, engineering log, mockups, README screen
 | Emulator: staged skip | Progress-bar track never disappears, button position constant (no layout shift), artwork switches from old to new bitmap for the same title/artist/album |
 | Phone (Xiaomi 17 Ultra, HyperOS, Android 17) | Live mirroring with YouTube Music and Tidal; in-place interaction recording: 0 frame transitions > 50 %, only artwork region changes on track change, bar tip and clock advance per second; staged-skip recording: progress-bar band constant (51.7–52.1), button centroid constant (no vertical shift), artwork mean colour changed correctly across all three tracks |
 | Phone: playing-app badge (Tidal) | Real Tidal monochrome glyph shown bottom-right on the artwork (22 dp, 6 dp inset) with the O2 soft halo all around; verified on dark/photo covers and on a white cover ("Are You OK?", playing and paused) where the dumped badge bitmap and widget capture show an even soft halo on every side; updated in place, no layout shift |
+| Launcher widget picker (HyperOS phone + Pixel Launcher emulator) | Shows a preview of the actual 4×1 widget layout (dark card, gradient note cover with badge, sample title/artist, controls, clock, progress bar) instead of the app icon; verified in HyperOS "Add Widget" and Pixel Launcher widget search. |
 | Screenshots | Committed README captures in `docs/screenshots/`; wider verification contact sheets in `app/build/outputs/screenshots/` (build output, not committed) |
 
 ## 7. Where the project stands / next steps
@@ -177,7 +180,7 @@ Suggested next steps if the owner wants to continue:
 1. **Seeking** on the widget / in the app shell (`TransportControls.seekTo`).
 2. **Multiple sessions**: a picker or per-widget player preference instead of "playing, else most
    recent".
-3. **Widget-picker preview** layout and, optionally, a widget configuration activity.
+3. **Widget configuration activity** (the picker preview is done).
 4. **AGP upgrade** once an AGP release officially supporting compile SDK 37 is available (with the
    matching Gradle wrapper version).
 5. Optional polish: show a dedicated "staged" state while a player announces a skip, and support
