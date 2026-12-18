@@ -6,9 +6,30 @@ on:
       - main
     tags:
       - 'v*'
+    # Path filters apply to branch pushes and pull requests only. GitHub does
+    # not evaluate them for tag pushes, so every v* tag still runs the full
+    # build + release pipeline.
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - '*.png'
+      - '*.jpg'
+      - '*.jpeg'
+      - '*.gif'
+      - '*.webp'
+      - '*.svg'
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - '*.png'
+      - '*.jpg'
+      - '*.jpeg'
+      - '*.gif'
+      - '*.webp'
+      - '*.svg'
   workflow_dispatch:
 
 # Least privilege by default; the release job opts in to the extra scopes it needs.
