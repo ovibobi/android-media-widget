@@ -3,6 +3,23 @@ plugins {
   alias(libs.plugins.compose.compiler)
 }
 
+// Optional release signing, provided through environment variables (e.g. GitHub Actions secrets).
+// The keystore itself is never committed; when all four variables are set, release builds are
+// signed with that keystore. CI decodes the keystore secret to a file in RUNNER_TEMP and points
+// MEDIA_WIDGET_KEYSTORE_FILE at it.
+val releaseSigningEnv = mapOf(
+  "MEDIA_WIDGET_KEYSTORE_FILE" to providers.environmentVariable("MEDIA_WIDGET_KEYSTORE_FILE").orNull?.takeIf(String::isNotBlank),
+  "MEDIA_WIDGET_KEYSTORE_PASSWORD" to providers.environmentVariable("MEDIA_WIDGET_KEYSTORE_PASSWORD").orNull?.takeIf(String::isNotBlank),
+  "MEDIA_WIDGET_KEY_ALIAS" to providers.environmentVariable("MEDIA_WIDGET_KEY_ALIAS").orNull?.takeIf(String::isNotBlank),
+  "MEDIA_WIDGET_KEY_PASSWORD" to providers.environmentVariable("MEDIA_WIDGET_KEY_PASSWORD").orNull?.takeIf(String::isNotBlank),
+)
+val configuredReleaseSigning = releaseSigningEnv.values.filterNotNull()
+if (configuredReleaseSigning.isNotEmpty() && configuredReleaseSigning.size != releaseSigningEnv.size) {
+  val missing = releaseSigningEnv.filterValues { it == null }.keys
+  throw GradleException("Incomplete release signing configuration; missing or empty: ${missing.joinToString()}")
+}
+val hasReleaseSigning = configuredReleaseSigning.size == releaseSigningEnv.size
+
 android {
   namespace = "com.mediawidget.app"
   compileSdk = 37
@@ -14,10 +31,24 @@ android {
     versionName = "1.0"
   }
 
+  signingConfigs {
+    if (hasReleaseSigning) {
+      create("release") {
+        storeFile = file(releaseSigningEnv.getValue("MEDIA_WIDGET_KEYSTORE_FILE")!!)
+        storePassword = releaseSigningEnv.getValue("MEDIA_WIDGET_KEYSTORE_PASSWORD")
+        keyAlias = releaseSigningEnv.getValue("MEDIA_WIDGET_KEY_ALIAS")
+        keyPassword = releaseSigningEnv.getValue("MEDIA_WIDGET_KEY_PASSWORD")
+      }
+    }
+  }
+
   buildTypes {
     release {
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      if (hasReleaseSigning) {
+        signingConfig = signingConfigs.getByName("release")
+      }
     }
   }
   compileOptions {
