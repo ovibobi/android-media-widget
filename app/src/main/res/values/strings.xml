@@ -1,0 +1,39 @@
+<resources>
+    <string name="app_name">Media Widget</string>
+
+    <!-- Widget -->
+    <string name="widget_label">Media Widget</string>
+    <string name="widget_description">Home-screen media controls for whatever is playing on your phone.</string>
+    <string name="widget_previous">Previous track</string>
+    <string name="widget_play">Play</string>
+    <string name="widget_pause">Pause</string>
+    <string name="widget_next">Next track</string>
+    <string name="widget_music_note">Music</string>
+    <string name="widget_album_art">Album art</string>
+    <string name="widget_unknown_title">Unknown track</string>
+    <string name="widget_unknown_artist">Unknown artist</string>
+    <string name="widget_need_access_title">Show what\'s playing</string>
+    <string name="widget_need_access_body">Tap to allow notification access</string>
+    <string name="widget_nothing_playing_title">Nothing playing</string>
+    <string name="widget_nothing_playing_body">Start a track in Spotify, YouTube Music, Tidal or any player</string>
+
+    <!-- App shell -->
+    <string name="home_headline">Your media controls, on the home screen</string>
+    <string name="home_summary">Media Widget mirrors the active media session on your phone — Spotify, YouTube Music, Tidal or any other player — so you can see what\'s playing and control it from your home screen.</string>
+    <string name="home_access_needed_title">One-time setup: allow notification access</string>
+    <string name="home_access_needed_body">Android only lets an app read other players\' media sessions (Spotify, YouTube Music, Tidal, ...) when it has notification access. Media Widget uses it only to show and control what is playing.</string>
+    <string name="home_access_button">Open notification access settings</string>
+    <string name="home_access_manage">Manage access</string>
+    <string name="home_now_playing_title">Now playing</string>
+    <string name="home_playing_in">Playing in %1$s</string>
+    <string name="home_paused_in">Paused in %1$s</string>
+    <string name="home_unknown_player">your player</string>
+    <string name="home_nothing_playing">Nothing playing right now. Start a track in your music app and it will show up here and on the widget.</string>
+    <string name="home_add_widget_title">Add the widget to your home screen</string>
+    <string name="home_step_1">1. Long-press an empty area of your home screen.</string>
+    <string name="home_step_2">2. Tap Widgets and find Media Widget.</string>
+    <string name="home_step_3">3. Drag the widget onto your home screen.</string>
+    <string name="home_step_4">4. Tap play, pause or skip on the widget to control the active player.</string>
+    <string name="home_add_widget_button">Add widget to home screen</string>
+    <string name="home_add_widget_unsupported">This launcher does not offer the quick add button. Add the widget from the home screen\'s widget picker instead.</string>
+</resources>
