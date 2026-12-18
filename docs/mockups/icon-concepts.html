@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media Widget — icon concepts</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--background, #fff);
+    color: var(--foreground, #171717);
+    font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  h1 { font-size: 19px; margin: 0 0 4px; font-weight: 650; letter-spacing: -0.01em; }
+  .lede { color: var(--muted-foreground, #6b7280); margin: 0 0 16px; font-size: 13px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 14px;
+  }
+  .concept {
+    background: var(--card, #f8f8f8);
+    color: var(--card-foreground, #171717);
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: var(--radius, 14px);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .concept-head { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; }
+  .concept h2 { font-size: 14px; margin: 0; font-weight: 650; }
+  .tag {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--secondary, #eef0f2);
+    color: var(--secondary-foreground, #334155);
+    white-space: nowrap;
+  }
+  .hero-row { display: flex; align-items: flex-end; gap: 14px; }
+  .hero {
+    width: 112px; height: 112px; flex: 0 0 auto;
+    border-radius: 26px;
+    overflow: hidden;
+    box-shadow: 0 8px 20px rgba(0,0,0,.24), 0 2px 5px rgba(0,0,0,.18);
+  }
+  .hero svg { width: 100%; height: 100%; display: block; }
+  .sizes { display: flex; align-items: flex-end; gap: 10px; padding-bottom: 4px; }
+  .sizes .sz { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .sizes .sz span { font-size: 10px; color: var(--muted-foreground, #6b7280); font-variant-numeric: tabular-nums; }
+  .sz .wrap { overflow: hidden; line-height: 0; }
+  .sz .wrap svg { width: 100%; height: 100%; display: block; }
+  .sz.w72 .wrap { width: 56px; height: 56px; border-radius: 14px; box-shadow: 0 3px 8px rgba(0,0,0,.2); }
+  .sz.w48 .wrap { width: 42px; height: 42px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,.18); }
+  .sz.w36 .wrap { width: 32px; height: 32px; border-radius: 8px; }
+  .sz.w24 .wrap { width: 22px; height: 22px; border-radius: 6px; }
+  .caption { margin: 0; font-size: 12.5px; color: var(--muted-foreground, #6b7280); }
+  .caption strong { color: var(--foreground, #171717); font-weight: 600; }
+  .specs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .swatch {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 10.5px; font-variant-numeric: tabular-nums;
+    padding: 3px 7px 3px 4px;
+    border-radius: 999px;
+    border: 1px solid var(--border, #e5e7eb);
+    color: var(--muted-foreground, #6b7280);
+  }
+  .swatch i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,.12); }
+  .mono-row { display: flex; align-items: center; gap: 10px; }
+  .mono-label { font-size: 10.5px; color: var(--muted-foreground, #6b7280); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .themed {
+    width: 44px; height: 44px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .themed svg { width: 26px; height: 26px; display: block; }
+  .themed.light { background: #e3ecf0; color: #23424f; }
+  .themed.dark { background: #24333a; color: #cfe3ed; }
+  .divider { height: 1px; background: var(--border, #e5e7eb); margin: 2px 0; }
+
+  .section-title { font-size: 15px; font-weight: 650; margin: 22px 0 4px; }
+  .section-sub { color: var(--muted-foreground, #6b7280); font-size: 12.5px; margin: 0 0 10px; }
+  .dock-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .dock {
+    border-radius: var(--radius, 14px);
+    padding: 18px 16px 14px;
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .dock.light-wall {
+    background:
+      radial-gradient(circle at 18% 10%, #ffd9a8 0, transparent 45%),
+      radial-gradient(circle at 88% 85%, #b9c6ff 0, transparent 50%),
+      linear-gradient(160deg, #f7efe6 0%, #e8e4f5 55%, #d9e6f0 100%);
+  }
+  .dock.dark-wall {
+    background:
+      radial-gradient(circle at 20% 8%, #3c4d6b 0, transparent 52%),
+      radial-gradient(circle at 85% 90%, #4a2f5e 0, transparent 52%),
+      linear-gradient(165deg, #161a24 0%, #101521 55%, #0b0e15 100%);
+  }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 62px; }
+  .app .ico { width: 52px; height: 52px; border-radius: 13px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,.28); }
+  .app .ico svg { width: 100%; height: 100%; display: block; }
+  .app span { font-size: 10px; text-align: center; line-height: 1.2; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+  .dock.light-wall .app span { color: #2a2a2a; text-shadow: 0 1px 2px rgba(255,255,255,.6); }
+  .dock.dark-wall .app span { color: #f2f4f8; }
+  .footnote { margin: 14px 0 0; font-size: 11.5px; color: var(--muted-foreground, #6b7280); }
+  .hide-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+</style>
+</head>
+<body>
+
+<!-- Shared gradient / filter definitions -->
+<svg class="hide-defs" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="grad-warm" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#FF5E62"/>
+      <stop offset="0.5" stop-color="#FF8A5C"/>
+      <stop offset="1" stop-color="#7C5CFF"/>
+    </linearGradient>
+    <linearGradient id="grad-blue" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#003B52"/>
+      <stop offset="0.55" stop-color="#00506E"/>
+      <stop offset="1" stop-color="#23759B"/>
+    </linearGradient>
+    <linearGradient id="grad-blue-soft" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2D8AB4"/>
+      <stop offset="0.5" stop-color="#0B6387"/>
+      <stop offset="1" stop-color="#00425C"/>
+    </linearGradient>
+    <linearGradient id="grad-coral" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#FF5E62"/>
+      <stop offset="1" stop-color="#FF8A5C"/>
+    </linearGradient>
+    <radialGradient id="grad-dark-card" cx="0.3" cy="0.15" r="1.1">
+      <stop offset="0" stop-color="#232830"/>
+      <stop offset="1" stop-color="#101317"/>
+    </radialGradient>
+    <filter id="soft-halo" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3.6"/>
+    </filter>
+    <mask id="mask-play-cut">
+      <rect x="0" y="0" width="108" height="108" fill="#fff"/>
+      <path d="M43.2,61.4 L57.6,68.8 L43.2,76.2 Z" fill="#000"/>
+    </mask>
+
+    <!-- Concept 1: dark card + note + progress bar -->
+    <symbol id="c1" viewBox="0 0 108 108">
+      <rect width="108" height="108" fill="url(#grad-dark-card)"/>
+      <rect x="0.5" y="0.5" width="107" height="107" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
+      <path fill="#ffffff" transform="translate(22.5,15) scale(2.5)"
+        d="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z"/>
+      <rect x="32" y="74" width="44" height="6.5" rx="3.25" fill="#2C323B"/>
+      <rect x="32" y="74" width="28" height="6.5" rx="3.25" fill="url(#grad-warm)"/>
+    </symbol>
+    <symbol id="c1-mono" viewBox="0 0 108 108">
+      <path fill="currentColor" transform="translate(22.5,15) scale(2.5)"
+        d="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z"/>
+      <rect x="32" y="74" width="44" height="6.5" rx="3.25" fill="currentColor"/>
+    </symbol>
+
+    <!-- Concept 2: equalizer bars -->
+    <symbol id="c2" viewBox="0 0 108 108">
+      <rect width="108" height="108" fill="url(#grad-blue-soft)"/>
+      <circle cx="86" cy="18" r="34" fill="#87CFF9" fill-opacity="0.13"/>
+      <rect x="27" y="54" width="9" height="24" rx="4.5" fill="#ffffff" fill-opacity="0.92"/>
+      <rect x="42" y="38" width="9" height="40" rx="4.5" fill="#ffffff" fill-opacity="0.92"/>
+      <rect x="57" y="48" width="9" height="30" rx="4.5" fill="#ffffff" fill-opacity="0.92"/>
+      <rect x="72" y="26" width="9" height="52" rx="4.5" fill="url(#grad-coral)"/>
+    </symbol>
+    <symbol id="c2-mono" viewBox="0 0 108 108">
+      <rect x="27" y="54" width="9" height="24" rx="4.5" fill="currentColor"/>
+      <rect x="42" y="38" width="9" height="40" rx="4.5" fill="currentColor"/>
+      <rect x="57" y="48" width="9" height="30" rx="4.5" fill="currentColor"/>
+      <rect x="72" y="26" width="9" height="52" rx="4.5" fill="currentColor"/>
+    </symbol>
+
+    <!-- Concept 3: note in soft halo -->
+    <symbol id="c3" viewBox="0 0 108 108">
+      <rect width="108" height="108" fill="url(#grad-warm)"/>
+      <g filter="url(#soft-halo)" opacity="0.6">
+        <path fill="#000000" stroke="#000000" stroke-width="1.1" stroke-linejoin="round"
+          transform="translate(19.2,19.2) scale(2.9)"
+          d="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z"/>
+      </g>
+      <path fill="#ffffff" transform="translate(19.2,19.2) scale(2.9)"
+        d="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z"/>
+    </symbol>
+    <symbol id="c3-mono" viewBox="0 0 108 108">
+      <path fill="currentColor" transform="translate(19.2,19.2) scale(2.9)"
+        d="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z"/>
+    </symbol>
+
+    <!-- Concept 4: note/play hybrid -->
+    <symbol id="c4" viewBox="0 0 108 108">
+      <rect width="108" height="108" fill="url(#grad-blue)"/>
+      <circle cx="86" cy="84" r="32" fill="#87CFF9" fill-opacity="0.12"/>
+      <g mask="url(#mask-play-cut)">
+        <path fill="#ffffff" transform="translate(19.2,19.2) scale(2.9)"
+          d="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z"/>
+      </g>
+    </symbol>
+    <symbol id="c4-mono" viewBox="0 0 108 108">
+      <g mask="url(#mask-play-cut)">
+        <path fill="currentColor" transform="translate(19.2,19.2) scale(2.9)"
+          d="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<h1>Media Widget — launcher icon concepts</h1>
+<p class="lede">Four directions derived from the widget's own look (dark card, coral → violet art gradient, blue app theme, music-note glyph). Shown at launcher size, small sizes, and as Android 13+ themed (monochrome) icons.</p>
+
+<div class="grid">
+
+  <!-- 1 -->
+  <div class="concept">
+    <div class="concept-head">
+      <h2>1 · Note on a dark card</h2>
+      <span class="tag">recommended</span>
+    </div>
+    <div class="hero-row">
+      <div class="hero"><svg viewBox="0 0 108 108"><use href="#c1"/></svg></div>
+      <div class="sizes">
+        <div class="sz w72"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c1"/></svg></div><span>72</span></div>
+        <div class="sz w48"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c1"/></svg></div><span>48</span></div>
+        <div class="sz w36"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c1"/></svg></div><span>36</span></div>
+        <div class="sz w24"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c1"/></svg></div><span>24</span></div>
+      </div>
+    </div>
+    <p class="caption"><strong>Widget in miniature.</strong> White note = media; coral→violet bar = playback progress. Reads as “home-screen player” instead of a generic music app.</p>
+    <div class="specs">
+      <span class="swatch"><i style="background:#12141A"></i>#12141A</span>
+      <span class="swatch"><i style="background:linear-gradient(90deg,#FF5E62,#FF8A5C,#7C5CFF)"></i>#FF5E62 → #7C5CFF</span>
+      <span class="swatch"><i style="background:#FFFFFF"></i>#FFFFFF</span>
+    </div>
+    <div class="divider"></div>
+    <div class="mono-row">
+      <span class="mono-label">Themed</span>
+      <div class="themed light"><svg viewBox="0 0 108 108"><use href="#c1-mono"/></svg></div>
+      <div class="themed dark"><svg viewBox="0 0 108 108"><use href="#c1-mono"/></svg></div>
+      <span class="mono-label" style="text-transform:none;letter-spacing:0;font-weight:400">note + bar silhouette</span>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <div class="concept">
+    <div class="concept-head"><h2>2 · Equalizer bars</h2><span class="tag">4 × 1 widget row</span></div>
+    <div class="hero-row">
+      <div class="hero"><svg viewBox="0 0 108 108"><use href="#c2"/></svg></div>
+      <div class="sizes">
+        <div class="sz w72"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c2"/></svg></div><span>72</span></div>
+        <div class="sz w48"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c2"/></svg></div><span>48</span></div>
+        <div class="sz w36"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c2"/></svg></div><span>36</span></div>
+        <div class="sz w24"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c2"/></svg></div><span>24</span></div>
+      </div>
+    </div>
+    <p class="caption"><strong>Audio + strip.</strong> Four bars echo the 4×1 widget row and an equalizer; the tallest bar in coral is the accent that survives small sizes.</p>
+    <div class="specs">
+      <span class="swatch"><i style="background:#0B6387"></i>#00425C → #2D8AB4</span>
+      <span class="swatch"><i style="background:#FFFFFF"></i>#FFFFFF</span>
+      <span class="swatch"><i style="background:#FF7A5C"></i>#FF5E62 → #FF8A5C</span>
+    </div>
+    <div class="divider"></div>
+    <div class="mono-row">
+      <span class="mono-label">Themed</span>
+      <div class="themed light"><svg viewBox="0 0 108 108"><use href="#c2-mono"/></svg></div>
+      <div class="themed dark"><svg viewBox="0 0 108 108"><use href="#c2-mono"/></svg></div>
+      <span class="mono-label" style="text-transform:none;letter-spacing:0;font-weight:400">4-bar silhouette</span>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <div class="concept">
+    <div class="concept-head"><h2>3 · Note in a soft halo</h2><span class="tag">widget-matched</span></div>
+    <div class="hero-row">
+      <div class="hero"><svg viewBox="0 0 108 108"><use href="#c3"/></svg></div>
+      <div class="sizes">
+        <div class="sz w72"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c3"/></svg></div><span>72</span></div>
+        <div class="sz w48"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c3"/></svg></div><span>48</span></div>
+        <div class="sz w36"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c3"/></svg></div><span>36</span></div>
+        <div class="sz w24"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c3"/></svg></div><span>24</span></div>
+      </div>
+    </div>
+    <p class="caption"><strong>Picker-preview look.</strong> Same gradient background and haloed note badge as the widget artwork; highest brand continuity, busiest at 24–36 px.</p>
+    <div class="specs">
+      <span class="swatch"><i style="background:linear-gradient(135deg,#FF5E62,#FF8A5C,#7C5CFF)"></i>#FF5E62 → #FF8A5C → #7C5CFF</span>
+      <span class="swatch"><i style="background:#FFFFFF"></i>#FFFFFF</span>
+      <span class="swatch"><i style="background:#12141A"></i>halo 62%</span>
+    </div>
+    <div class="divider"></div>
+    <div class="mono-row">
+      <span class="mono-label">Themed</span>
+      <div class="themed light"><svg viewBox="0 0 108 108"><use href="#c3-mono"/></svg></div>
+      <div class="themed dark"><svg viewBox="0 0 108 108"><use href="#c3-mono"/></svg></div>
+      <span class="mono-label" style="text-transform:none;letter-spacing:0;font-weight:400">note only</span>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <div class="concept">
+    <div class="concept-head"><h2>4 · Note / play hybrid</h2><span class="tag">safest</span></div>
+    <div class="hero-row">
+      <div class="hero"><svg viewBox="0 0 108 108"><use href="#c4"/></svg></div>
+      <div class="sizes">
+        <div class="sz w72"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c4"/></svg></div><span>72</span></div>
+        <div class="sz w48"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c4"/></svg></div><span>48</span></div>
+        <div class="sz w36"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c4"/></svg></div><span>36</span></div>
+        <div class="sz w24"><div class="wrap"><svg viewBox="0 0 108 108"><use href="#c4"/></svg></div><span>24</span></div>
+      </div>
+    </div>
+    <p class="caption"><strong>Theme-matched, conventional.</strong> Note head cut out as a play triangle on the app's blue; clean at every size, but closer to a standard media-player icon.</p>
+    <div class="specs">
+      <span class="swatch"><i style="background:linear-gradient(135deg,#003B52,#23759B)"></i>#003B52 → #23759B</span>
+      <span class="swatch"><i style="background:#FFFFFF"></i>#FFFFFF</span>
+      <span class="swatch"><i style="background:#87CFF9"></i>#87CFF9</span>
+    </div>
+    <div class="divider"></div>
+    <div class="mono-row">
+      <span class="mono-label">Themed</span>
+      <div class="themed light"><svg viewBox="0 0 108 108"><use href="#c4-mono"/></svg></div>
+      <div class="themed dark"><svg viewBox="0 0 108 108"><use href="#c4-mono"/></svg></div>
+      <span class="mono-label" style="text-transform:none;letter-spacing:0;font-weight:400">note + play silhouette</span>
+    </div>
+  </div>
+
+</div>
+
+<h3 class="section-title">On a home screen</h3>
+<p class="section-sub">Same four icons at dock size (52 px) on a light wallpaper and a dark one — the small-size test.</p>
+<div class="dock-wrap">
+  <div class="dock light-wall">
+    <div class="app"><div class="ico"><svg viewBox="0 0 108 108"><use href="#c1"/></svg></div><span>Media Widget</span></div>
+    <div class="app"><div class="ico"><svg viewBox="0 0 108 108"><use href="#c2"/></svg></div><span>Media Widget</span></div>
+    <div class="app"><div class="ico"><svg viewBox="0 0 108 108"><use href="#c3"/></svg></div><span>Media Widget</span></div>
+    <div class="app"><div class="ico"><svg viewBox="0 0 108 108"><use href="#c4"/></svg></div><span>Media Widget</span></div>
+  </div>
+  <div class="dock dark-wall">
+    <div class="app"><div class="ico"><svg viewBox="0 0 108 108"><use href="#c1"/></svg></div><span>Media Widget</span></div>
+    <div class="app"><div class="ico"><svg viewBox="0 0 108 108"><use href="#c2"/></svg></div><span>Media Widget</span></div>
+    <div class="app"><div class="ico"><svg viewBox="0 0 108 108"><use href="#c3"/></svg></div><span>Media Widget</span></div>
+    <div class="app"><div class="ico"><svg viewBox="0 0 108 108"><use href="#c4"/></svg></div><span>Media Widget</span></div>
+  </div>
+</div>
+<p class="footnote">Mock-ups only — no app resources were changed. Each concept would ship as a 108 dp adaptive icon (background + foreground + dedicated monochrome layer) plus legacy mipmaps down to mdpi 48 px.</p>
+
+</body>
+</html>
