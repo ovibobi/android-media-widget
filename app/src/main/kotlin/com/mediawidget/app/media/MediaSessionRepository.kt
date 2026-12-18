@@ -54,6 +54,7 @@ object MediaSessionRepository {
   private var sessionsListenerRegistered = false
   private var selectedController: MediaController? = null
   private var artworkSourceKey: String? = null
+  private var currentInlineArtwork: Bitmap? = null
   private var selectedArtwork: Bitmap? = null
   private var artworkRequestId: Int = 0
   private val appLabelCache = mutableMapOf<String, String>()
@@ -335,24 +336,37 @@ object MediaSessionRepository {
     }
     val artUri = metadata?.getString(MediaMetadata.METADATA_KEY_ART_URI)?.takeIf { it.isNotBlank() }
       ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)?.takeIf { it.isNotBlank() }
-    val sourceKey = "$packageName|$title|$artist|$album|${if (inlineBitmap != null) "bitmap" else artUri ?: "none"}"
+
+    if (inlineBitmap != null) {
+      // Inline artwork has to be compared by content, not just by track text: players often
+      // publish new metadata in stages (new title with the previous song's bitmap first, then an
+      // updated bitmap for the same title/artist/album). Keying only on the text kept the previous
+      // song's cover on screen; comparing the bitmap makes the artwork catch up immediately.
+      val sameAsCurrent = currentInlineArtwork?.let { current ->
+        current === inlineBitmap || runCatching { current.sameAs(inlineBitmap) }.getOrDefault(false)
+      } == true
+      artworkSourceKey = "$packageName|$title|$artist|$album|bitmap"
+      if (sameAsCurrent && selectedArtwork != null) return
+
+      artworkRequestId++ // invalidate any pending URI load for an older track
+      currentInlineArtwork = inlineBitmap
+      // Scale immediately so a track change publishes text and artwork in one state.
+      selectedArtwork = runCatching { scaleArtwork(inlineBitmap, ARTWORK_MAX_SIZE_PX) }.getOrNull()
+      return
+    }
+
+    currentInlineArtwork = null
+    val sourceKey = "$packageName|$title|$artist|$album|${artUri?.let { "uri:$it" } ?: "none"}"
     if (sourceKey == artworkSourceKey) return
 
     artworkSourceKey = sourceKey
     val requestId = ++artworkRequestId
-    when {
-      inlineBitmap != null -> {
-        // Scale inline immediately so a track change publishes text and artwork in one state.
-        selectedArtwork = runCatching { scaleArtwork(inlineBitmap, ARTWORK_MAX_SIZE_PX) }.getOrNull()
+    selectedArtwork = null
+    if (artUri != null) {
+      scope.launch {
+        val loaded = loadArtworkFromUri(app, artUri, ARTWORK_MAX_SIZE_PX)
+        onArtworkLoaded(requestId, sourceKey, loaded)
       }
-      artUri != null -> {
-        selectedArtwork = null
-        scope.launch {
-          val loaded = loadArtworkFromUri(app, artUri, ARTWORK_MAX_SIZE_PX)
-          onArtworkLoaded(requestId, sourceKey, loaded)
-        }
-      }
-      else -> selectedArtwork = null
     }
   }
 
@@ -401,6 +415,7 @@ object MediaSessionRepository {
   private fun clearSelectionLocked() {
     selectedController = null
     artworkSourceKey = null
+    currentInlineArtwork = null
     selectedArtwork = null
     artworkRequestId++
   }

@@ -289,3 +289,53 @@ Trade-off: the widget no longer uses Jetpack Glance (the app shell remains Jetpa
 Glance re-emits full RemoteViews trees on every state change, which HyperOS re-inflates; classic
 RemoteViews with `partiallyUpdateAppWidget` is the mechanism that updates existing views in place,
 which is what makes both the self-advancing progress bar and flash-free interactions possible.
+
+## Follow-up: artwork sync and stable progress bar (2026-12-18)
+
+### Reported problems
+
+1. The artwork was sometimes wrong: the widget showed the previous song's cover instead of the new
+   one (out of sync with the title).
+2. On next/previous the progress bar disappeared for a moment and the whole row shifted up and
+   down.
+
+### Root causes
+
+- **Stale artwork** — players commonly publish a skip in two metadata updates: first the new
+  title/artist (often still carrying the previous bitmap), then the new bitmap while the text stays
+  identical. `MediaSessionRepository.updateArtworkLocked()` built its source key as
+  `package|title|artist|album|bitmap`, so the second update had the same key and was ignored: the
+  widget kept the old cover until the next title change.
+- **Disappearing progress bar / layout jump** — `MediaWidgetRenderer.buildRemoteViews()` set
+  `clock_row` and `progress_bar` to `GONE` whenever `durationMs <= 0`. Players omit the duration
+  for a moment when skipping tracks, so the vertically centred content column briefly shrank,
+  hiding the bar and moving the title/buttons down, then grew back.
+
+### Fix
+
+- `MediaSessionRepository`: added `currentInlineArtwork`; inline artwork is now compared by content
+  (`===` or `Bitmap.sameAs`) independently of the track text, so a bitmap arriving for the same
+  title/artist/album replaces the cover immediately (and `artworkRequestId` invalidates pending URI
+  loads). Pending artwork is cleared together with the selection. URI artwork keeps its URI in the
+  source key.
+- `MediaWidgetRenderer`: the clock row and progress bar are never hidden in the content state. If
+  the duration is unknown they show the ticking elapsed clock and an empty progress track
+  (`progress = 0`), keeping the column height — and therefore every element's position — constant.
+  The 1 s progress ticker still runs only when a duration is known.
+- `MediaSessionRepositoryTest`: new `artwork_followsBitmapChangesEvenWhenTrackTextStaysTheSame`
+  test simulates a staged skip (new text + old bitmap, then same text + new bitmap 300×150, then
+  another bitmap 100×200) and checks the mirrored artwork changes to 192×96 and then 96×192.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Build + unit tests | `gradlew assembleDebug testDebugUnitTest assembleDebugAndroidTest` → `BUILD SUCCESSFUL`; `NowPlayingStateTest`: 11 tests, 0 failures |
+| Instrumented tests (emulator API 36) | `connectedDebugAndroidTest`: 3 tests, 0 failures, 0 skipped (`activeSession_isMirroredAndControlled`, `artwork_followsBitmapChangesEvenWhenTrackTextStaysTheSame`, `headline_andWidgetSetupSteps_areShown`) |
+| Emulator: staged skip recording (title/artist without duration + old bitmap for 1.2 s, then same text with duration + new bitmap) | Progress-bar track brightness stayed 43.7–44.5 across all 24 frames (never hidden); play-button centroid stayed at y=67.96–68.00 (no layout shift); artwork changed from the pink/purple test cover to the new green/yellow cover at the second metadata update while the title stayed "Neon Lights" (previously the old cover stuck). Contact sheet: `app/build/outputs/screenshots/emu_staged_skip_stable_layout_art_sync.png` |
+| Phone (HyperOS + Tidal): play, next, next, pause recording (219 frames) | Progress-bar band brightness 51.7–52.1 across all frames; play-button centroid x=399.53–399.57, y=59.99–60.04 (no vertical movement); artwork mean colour changed across the three tracks (white "tell me more" → "001.5 Chemin Vert" → blue "Pointillism"), each new cover replacing the previous one in place one frame after the new title arrived. No transition > 50 %; the two > 10 % transitions were 16.9 % and 17.4 %, confined to the artwork region. Contact sheet: `phone_next_prev_stable_bar_art_sync_frames.png` |
+
+Note: when a player announces a skip in two steps, the new title can be on screen for a frame or
+two with the previous cover until the player supplies the new bitmap (observed with Tidal, ~1
+frame). The widget updates in place as soon as that bitmap arrives; it cannot show a cover the
+player has not published yet.

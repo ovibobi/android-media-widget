@@ -69,8 +69,11 @@ docs/
 3. **Artwork** — album art is taken from `METADATA_KEY_ART` / `METADATA_KEY_ALBUM_ART` (scaled to
    192 px for the widget; inline bitmaps are scaled synchronously so a track change publishes text
    and artwork together) or, when only a URI is published, loaded from `METADATA_KEY_ART_URI` /
-   `METADATA_KEY_ALBUM_ART_URI` (content thumbnails with a stream fallback). If the player exposes
-   no artwork, a music-note placeholder is shown.
+   `METADATA_KEY_ALBUM_ART_URI` (content thumbnails with a stream fallback). Inline bitmaps are
+   compared by content rather than only by track text, so when a player publishes a skip in stages
+   (new title first, new bitmap in a later metadata update with identical text) the widget's cover
+   catches up as soon as the new bitmap arrives instead of keeping the previous song's artwork.
+   If the player exposes no artwork, a music-note placeholder is shown.
 4. **Actions** — widget buttons use explicit `PendingIntent` broadcasts to
    `MediaWidgetActionReceiver`, which calls `MediaSessionRepository.togglePlayPause()` /
    `skipNext()` / `skipPrevious()` → the selected controller's `TransportControls`
@@ -85,6 +88,9 @@ docs/
    - while a track plays, a 1 s ticker sends a tiny progress-only partial update
      (`setProgressBar`), so the bar advances by itself without touching any other view;
    - the elapsed clock is a native `Chronometer` that ticks inside the launcher process on its own.
+   - the clock row and progress bar are always part of the layout while a session is shown: if a
+     player briefly omits the duration while skipping (empty bar + elapsed clock only), nothing is
+     hidden, so the vertically centred row never jumps up and down.
 
 ### Why classic RemoteViews + partial updates (HyperOS blink fix)
 
@@ -113,6 +119,8 @@ second) and when pressing play/pause, next or previous. Jetpack Glance is no lon
     artist and the round previous / play-pause / next buttons, a right-aligned `elapsed / duration`
     clock, and a progress bar running across the full content width underneath the text and the
     buttons. The bar and clock advance every second while playing; everything is updated in place.
+    The progress bar and clock row always stay visible; while a player has not reported a duration
+    yet they show just the elapsed clock and an empty bar.
     Horizontally resizable (`minWidth` 250 dp, `minResizeWidth` 180 dp, `targetCellWidth` 4,
     `targetCellHeight` 1).
 - **App shell**: shows notification-access state (with a button to open the system notification
@@ -132,9 +140,13 @@ second) and when pressing play/pause, next or previous. Jetpack Glance is no lon
 3. **Artwork URIs** to another app's private content provider may be unreadable without that
    provider granting access; players that only publish an inaccessible URI fall back to the note
    placeholder. Bitmap metadata and readable URIs work.
-4. **Widget-picker preview** — the launcher picker still shows the app icon rather than a preview
+4. **Staged player metadata** — some players announce a skip in two steps (new title/artist first,
+   new cover bitmap a moment later). The widget updates in place at each step, so the new title
+   may be visible for a frame or two with the previous cover until the player supplies the new
+   bitmap, at which point the cover is replaced immediately.
+5. **Widget-picker preview** — the launcher picker still shows the app icon rather than a preview
    layout.
-5. **Optional** — widget configuration activity, per-widget player preference, and upgrading AGP
+6. **Optional** — widget configuration activity, per-widget player preference, and upgrading AGP
    once a release tested against compile SDK 37 is chosen by the official `android` CLI template
    (template currently pins AGP 9.0.1 / Gradle 9.1.0).
 
@@ -183,6 +195,7 @@ in-app **Add widget to home screen** button).
 - `app/src/androidTest/.../media/MediaSessionRepositoryTest.kt` – end-to-end instrumented test
   that grants notification access via adb shell, creates a real `MediaSession` with metadata,
   artwork and duration, and verifies the repository mirrors it and forwards pause/play/next/previous
-  through `TransportControls`.
+  through `TransportControls`; also verifies that a bitmap change published for the same
+  title/artist/album replaces the mirrored artwork (staged skip metadata).
 - `app/src/androidTest/.../ui/home/MediaWidgetHomeScreenTest.kt` – Compose UI test asserting the
   home screen headline and widget setup steps are displayed.

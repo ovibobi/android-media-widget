@@ -137,6 +137,77 @@ class MediaSessionRepositoryTest {
     assertTrue("Skip previous was not delivered", waitUntil(5_000) { "previous" in events })
   }
 
+  @Test
+  fun artwork_followsBitmapChangesEvenWhenTrackTextStaysTheSame() {
+    val firstArtwork = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
+    val secondArtwork = Bitmap.createBitmap(300, 150, Bitmap.Config.ARGB_8888)
+    val thirdArtwork = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888)
+    val mediaSession = MediaSession(context, "media-widget-artwork-test")
+    session = mediaSession
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    instrumentation.runOnMainSync {
+      mediaSession.setMetadata(metadata("First Song", "First Artist", firstArtwork))
+      mediaSession.setPlaybackState(state(PlaybackState.STATE_PLAYING, 0L))
+      mediaSession.isActive = true
+    }
+    instrumentation.waitForIdleSync()
+    MediaSessionRepository.refresh(context)
+
+    assertTrue(
+      "Initial artwork was not mirrored",
+      waitUntil(5_000) {
+        MediaSessionRepository.state.value.title == "First Song" &&
+          MediaSessionRepository.state.value.artwork?.let { it.width == 192 && it.height == 192 } == true
+      },
+    )
+
+    // Players publish a track change in stages: new text can arrive with the previous bitmap,
+    // and the bitmap is only replaced in a later metadata update with identical text.
+    instrumentation.runOnMainSync {
+      mediaSession.setMetadata(metadata("Next Song", "Next Artist", firstArtwork))
+    }
+    instrumentation.waitForIdleSync()
+    assertTrue(
+      "Staged track change did not arrive",
+      waitUntil(5_000) {
+        MediaSessionRepository.state.value.title == "Next Song" &&
+          MediaSessionRepository.state.value.artwork?.let { it.width == 192 && it.height == 192 } == true
+      },
+    )
+
+    instrumentation.runOnMainSync {
+      mediaSession.setMetadata(metadata("Next Song", "Next Artist", secondArtwork))
+    }
+    instrumentation.waitForIdleSync()
+    assertTrue(
+      "Artwork did not update when the bitmap changed for the same track text",
+      waitUntil(5_000) {
+        MediaSessionRepository.state.value.title == "Next Song" &&
+          MediaSessionRepository.state.value.artwork?.let { it.width == 192 && it.height == 96 } == true
+      },
+    )
+
+    instrumentation.runOnMainSync {
+      mediaSession.setMetadata(metadata("Next Song", "Next Artist", thirdArtwork))
+    }
+    instrumentation.waitForIdleSync()
+    assertTrue(
+      "Second bitmap change for the same track text was not mirrored",
+      waitUntil(5_000) {
+        MediaSessionRepository.state.value.artwork?.let { it.width == 96 && it.height == 192 } == true
+      },
+    )
+  }
+
+  private fun metadata(title: String, artist: String, artwork: Bitmap): MediaMetadata =
+    MediaMetadata.Builder()
+      .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+      .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
+      .putString(MediaMetadata.METADATA_KEY_ALBUM, "Widget Test Album")
+      .putLong(MediaMetadata.METADATA_KEY_DURATION, 180_000L)
+      .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork)
+      .build()
+
   private fun state(code: Int, positionMs: Long): PlaybackState =
     PlaybackState.Builder()
       .setActions(

@@ -171,22 +171,22 @@ object MediaWidgetRenderer {
       rv.setBoolean(R.id.btn_next, "setEnabled", state.canSkipNext)
       rv.setInt(R.id.btn_next, "setImageAlpha", if (state.canSkipNext) 255 else 96)
 
-      if (hasDuration) {
-        rv.setViewVisibility(R.id.clock_row, View.VISIBLE)
-        rv.setViewVisibility(R.id.progress_bar, View.VISIBLE)
-        val baseElapsedRealtimeMs = SystemClock.elapsedRealtime() - state.positionMs.coerceAtLeast(0L)
-        rv.setChronometer(R.id.clock_elapsed, baseElapsedRealtimeMs, null, state.isPlaying)
-        rv.setTextViewText(R.id.clock_total, " / " + formatClockTime(durationMs))
-        rv.setProgressBar(
-          R.id.progress_bar,
-          PROGRESS_MAX,
-          progressLevel(state.positionMs, durationMs, PROGRESS_MAX),
-          false,
-        )
-      } else {
-        rv.setViewVisibility(R.id.clock_row, View.GONE)
-        rv.setViewVisibility(R.id.progress_bar, View.GONE)
-      }
+      // Keep the clock row and progress bar in the layout even when the player has not reported a
+      // duration yet (players commonly omit it for a moment while skipping tracks). Hiding them
+      // would shrink the vertically centred content column and make the whole row jump up and
+      // down, so they are always shown — empty progress + elapsed clock until the duration arrives.
+      val baseElapsedRealtimeMs = SystemClock.elapsedRealtime() - state.positionMs.coerceAtLeast(0L)
+      rv.setChronometer(R.id.clock_elapsed, baseElapsedRealtimeMs, null, state.isPlaying)
+      rv.setTextViewText(
+        R.id.clock_total,
+        if (hasDuration) " / " + formatClockTime(durationMs) else "",
+      )
+      rv.setProgressBar(
+        R.id.progress_bar,
+        PROGRESS_MAX,
+        if (hasDuration) progressLevel(state.positionMs, durationMs, PROGRESS_MAX) else 0,
+        false,
+      )
 
       rv.setOnClickPendingIntent(R.id.widget_root, openPlayerPendingIntent(app, state.packageName))
     } else {
