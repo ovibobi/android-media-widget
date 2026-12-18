@@ -2,7 +2,7 @@ package com.mediawidget.app.media
 
 import android.content.ComponentName
 import android.graphics.Bitmap
-import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Snapshot of the media session that the widget and app shell mirror.
@@ -41,6 +41,12 @@ internal fun progressFraction(positionMs: Long, durationMs: Long): Float? {
   return (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
 }
 
+/** Progress scaled to an integer range 0..[max] (used for the widget's ProgressBar). */
+internal fun progressLevel(positionMs: Long, durationMs: Long, max: Int): Int {
+  val fraction = progressFraction(positionMs, durationMs) ?: return 0
+  return (fraction * max).roundToInt().coerceIn(0, max)
+}
+
 /** Formats a position/duration in milliseconds as `m:ss` or `h:mm:ss` (app shell). */
 internal fun formatTime(ms: Long): String {
   val totalSeconds = ms.coerceAtLeast(0L) / 1000L
@@ -75,24 +81,6 @@ internal fun livePositionMs(state: NowPlayingState, elapsedSinceStateMs: Long): 
   if (!state.isPlaying) return state.positionMs.coerceAtLeast(0L)
   val position = state.positionMs.coerceAtLeast(0L) + elapsedSinceStateMs.coerceAtLeast(0L)
   return if (state.durationMs > 0L) position.coerceIn(0L, state.durationMs) else position
-}
-
-/**
- * Whether the widget has to be redrawn when the repository moves from [previous] to [next].
- *
- * The widget's elapsed-time text ticks by itself (a native Chronometer), so ordinary position
- * progress does not require a widget update. Only changes to what the widget renders (track,
- * artist, artwork, play state, available controls, session or access) or a position that jumped
- * away from [expectedPositionMs] (a seek or track restart) require a redraw.
- */
-internal fun shouldPublishWidgetState(
-  previous: NowPlayingState,
-  next: NowPlayingState,
-  expectedPositionMs: Long,
-  positionToleranceMs: Long,
-): Boolean {
-  if (previous.copy(positionMs = 0L) != next.copy(positionMs = 0L)) return true
-  return abs(next.positionMs - expectedPositionMs) > positionToleranceMs
 }
 
 /**

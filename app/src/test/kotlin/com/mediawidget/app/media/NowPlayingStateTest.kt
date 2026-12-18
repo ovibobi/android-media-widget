@@ -1,9 +1,7 @@
 package com.mediawidget.app.media
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NowPlayingStateTest {
@@ -51,67 +49,11 @@ class NowPlayingStateTest {
   }
 
   @Test
-  fun widgetState_isNotRepublishedForOrdinaryProgress() {
-    val previous = NowPlayingState(
-      hasSession = true,
-      title = "Song",
-      artist = "Artist",
-      isPlaying = true,
-      positionMs = 10_000L,
-      durationMs = 180_000L,
-    )
-
-    assertFalse(
-      shouldPublishWidgetState(
-        previous = previous,
-        next = previous.copy(positionMs = 11_000L),
-        expectedPositionMs = 11_000L,
-        positionToleranceMs = 2_000L,
-      ),
-    )
-    // Player-reported drift within tolerance does not trigger a widget redraw either.
-    assertFalse(
-      shouldPublishWidgetState(
-        previous = previous,
-        next = previous.copy(positionMs = 12_500L),
-        expectedPositionMs = 11_000L,
-        positionToleranceMs = 2_000L,
-      ),
-    )
-  }
-
-  @Test
-  fun widgetState_isRepublishedForVisibleChangesSeeksAndNewSessions() {
-    val previous = NowPlayingState(
-      hasSession = true,
-      title = "Song",
-      artist = "Artist",
-      isPlaying = true,
-      positionMs = 10_000L,
-      durationMs = 180_000L,
-    )
-
-    assertTrue(
-      shouldPublishWidgetState(previous, previous.copy(title = "Other"), 11_000L, 2_000L),
-    )
-    assertTrue(
-      shouldPublishWidgetState(previous, previous.copy(isPlaying = false), 11_000L, 2_000L),
-    )
-    // Seek while playing.
-    assertTrue(
-      shouldPublishWidgetState(previous, previous.copy(positionMs = 90_000L), 11_000L, 2_000L),
-    )
-    // Seek while paused.
-    assertTrue(
-      shouldPublishWidgetState(
-        previous = previous.copy(isPlaying = false),
-        next = previous.copy(isPlaying = false, positionMs = 40_000L),
-        expectedPositionMs = 10_000L,
-        positionToleranceMs = 2_000L,
-      ),
-    )
-    // First session appears.
-    assertTrue(shouldPublishWidgetState(NowPlayingState(), previous, 0L, 2_000L))
+  fun progressLevel_mapsProgressToIntegerScale() {
+    assertEquals(0, progressLevel(0L, 100_000L, 1000))
+    assertEquals(500, progressLevel(50_000L, 100_000L, 1000))
+    assertEquals(1000, progressLevel(150_000L, 100_000L, 1000))
+    assertEquals(0, progressLevel(50_000L, 0L, 1000))
   }
 
   @Test

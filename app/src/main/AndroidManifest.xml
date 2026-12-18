@@ -39,6 +39,11 @@
                 android:resource="@xml/media_widget_info" />
         </receiver>
 
+        <!-- Receives the widget buttons' PendingIntent broadcasts (previous / play-pause / next). -->
+        <receiver
+            android:name=".widget.MediaWidgetActionReceiver"
+            android:exported="false" />
+
         <!--
             Grants access to the active media sessions (the same ones behind the media controls in
             the notification shade). The user enables this under system "Notification access".

@@ -59,10 +59,6 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-  // Jetpack Glance (home-screen widget)
-  implementation(libs.androidx.glance)
-  implementation(libs.androidx.glance.appwidget)
-
   // Local tests: JUnit
   testImplementation(libs.junit)
 

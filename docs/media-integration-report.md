@@ -220,3 +220,72 @@ under `docs/mockups/`):
 
 Screenshots: `app/build/outputs/screenshots/widget_4x1_emu_playing.png`,
 `widget_4x1_emu_paused.png`, `widget_4x1_emu_next.png`, `phone_widget_4x1_youtubemusic.png`.
+
+## Follow-up: in-place updates — classic RemoteViews + partial updates (2026-12-18)
+
+### Reported problems
+
+1. While a track played, the progress bar did not advance by itself; it only jumped to the current
+   position when the widget was tapped (play/next/previous).
+2. Interacting with the widget flashed/redrew it again — the whole card blinked and elements
+   rearranged, like the earlier per-second blink but now only on interaction.
+
+### Root causes
+
+- After the earlier blink fix the widget is event-driven (no 1 s Glance state ticks), so its
+  progress bar only refreshed when a media event changed `widgetState`.
+- Every change — including the updates triggered by play/pause/next/previous — went through a full
+  Glance `RemoteViews` update. HyperOS tears down and re-inflates the widget on every full
+  RemoteViews update, so each interaction caused the blink/rearrangement.
+- Additionally, the button `ActionCallback`s called `MediaSessionRepository.ensureStarted(context)`,
+  which re-queried `getActiveSessions()`. That produced fresh `MediaController` objects; the
+  repository treated a new controller instance as a new selection and reset `selectedArtwork` to
+  null before reloading it asynchronously. The result was an extra state emission with no artwork:
+  the emulator recording showed the placeholder tile flashing for ~2 frames on every tap.
+
+### Fix
+
+- **Widget re-implemented with classic RemoteViews + partial updates** (Glance dependency
+  removed; `widget/MediaWidget.kt` and `MediaWidgetActions.kt` deleted):
+  - `res/layout/media_widget_root.xml`: stable-id one-row layout — full-bleed artwork box
+    (`art_box` with a rounded-left `widget_art_bg` + `clipToOutline` clipping the album art;
+    left corners follow the card, right edge square), title/artist, round buttons
+    (`widget_control_bg` / `widget_control_primary_bg`), right-aligned `Chronometer` +
+    duration `TextView`, `ProgressBar` with a rounded `widget_progress_drawable`, and a
+    placeholder group for "nothing playing" / "access needed".
+  - `widget/MediaWidgetReceiver.kt`: `AppWidgetProvider` that only performs the full render
+    (`updateAppWidget`) on `onUpdate` / `onAppWidgetOptionsChanged`.
+  - `widget/MediaWidgetRenderer.kt`: collects `MediaSessionRepository.state`; on each state change
+    sends **one partial update** (`AppWidgetManager.partiallyUpdateAppWidget`) with the content
+    actions (texts, artwork bitmap, play/pause icon and content description, enabled/alpha state of
+    the buttons, clock base/started, duration text, progress, placeholder visibility, root click
+    PendingIntent). While a track is playing, a 1 s ticker sends a progress-only partial update
+    (`setProgressBar`) so the bar advances in place. The elapsed clock (`Chronometer`) still ticks
+    inside the launcher without any update from the app.
+  - `widget/MediaWidgetActionReceiver.kt`: receives the button PendingIntent broadcasts and calls
+    `MediaSessionRepository.togglePlayPause()` / `skipNext()` / `skipPrevious()`. It no longer
+    calls `ensureStarted()` on every tap.
+- **Repository fixes** (`media/MediaSessionRepository.kt`): fresh `MediaController` instances for
+  the same session no longer reset the artwork (`updateArtworkLocked` decides by artwork source
+  key); inline artwork bitmaps are scaled synchronously in `updateArtworkLocked` so a track change
+  publishes new text and new artwork in a single state; the obsolete `widgetState` flow and
+  `shouldPublishWidgetState()` gating were removed (single `state` flow).
+- `MediaWidgetApplication` starts `MediaWidgetRenderer`; `NowPlayingState.kt` gained
+  `progressLevel()` for the integer `ProgressBar` scale (unit tested).
+- `gradle/libs.versions.toml` / `app/build.gradle.kts`: Jetpack Glance dependencies removed.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Build + unit tests | `gradlew assembleDebug testDebugUnitTest assembleDebugAndroidTest` → `BUILD SUCCESSFUL`; `NowPlayingStateTest`: 11 tests, 0 failures |
+| Instrumented tests (emulator API 36) | `ANDROID_SERIAL=emulator-5554 gradlew connectedDebugAndroidTest`: 2 tests, 0 failures, 0 skipped |
+| Emulator: playing recording (12 s, no interaction) | 0 frame transitions > 1 %; clock seconds digit changes each second (`bbox=(411,98)-(418,108)` at 540×1200) and the progress-bar tip advances in place (`bbox≈(235,106)-(441,121)`) — the bar now moves on its own |
+| Emulator: tap pause + next recording (after fix) | No placeholder flash, no blank frames. Pause tap: only the play/pause icon (`0.34 %`) and clock/bar (`0.3 %`) change. Next tap: title/artist/controls (`2.2 %`) and bar reset; artwork region unchanged (same test bitmap). Contact sheet: `app/build/outputs/screenshots/emu_after_fix_interaction_frames.png` |
+| Phone (HyperOS): play, 8 s playback, next, pause — 16 s `screenrecord` | Frame analysis of the widget area: **0 transitions > 50 %** (no blank/re-inflate frames), 1 transition > 10 % = 16.7 % limited to the artwork region when the next track's cover arrived ("Oceans" → "Faded from the Winter"), title/artist/controls 2.7 %, all other changes ≤ 0.43 %. Per second while playing: clock seconds digit changes (`bbox=(417,88)-(424,98)`) and the progress-bar tip grows in place (`bbox≈(176..190,105..110)`). Contact sheet: `phone_remoteviews_play_next_pause_frames.png` |
+| Phone final state | `Faded from the Winter — Iron & Wine`, paused, `00:02 / 03:17`, real cover art; play/pause/next/previous all delivered to YouTube Music (`dumpsys media_session` confirmed PLAYING/PAUSED and track changes) |
+
+Trade-off: the widget no longer uses Jetpack Glance (the app shell remains Jetpack Compose).
+Glance re-emits full RemoteViews trees on every state change, which HyperOS re-inflates; classic
+RemoteViews with `partiallyUpdateAppWidget` is the mechanism that updates existing views in place,
+which is what makes both the self-advancing progress bar and flash-free interactions possible.

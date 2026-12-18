@@ -1,12 +1,42 @@
 package com.mediawidget.app.widget
 
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.Context
+import android.os.Bundle
+import com.mediawidget.app.media.MediaSessionRepository
 
 /**
  * AppWidget provider for Media Widget. Registered in AndroidManifest.xml with
  * `android.appwidget.action.APPWIDGET_UPDATE` and `res/xml/media_widget_info.xml`.
+ *
+ * The provider only performs the initial/full render of the widget layout; all later content
+ * changes are applied in place by [MediaWidgetRenderer] using partial RemoteViews updates.
  */
-class MediaWidgetReceiver : GlanceAppWidgetReceiver() {
-  override val glanceAppWidget: GlanceAppWidget = MediaWidget()
+class MediaWidgetReceiver : AppWidgetProvider() {
+  override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+    MediaSessionRepository.ensureStarted(context)
+    MediaWidgetRenderer.start(context)
+    for (appWidgetId in appWidgetIds) {
+      MediaWidgetRenderer.updateWidget(context, appWidgetId)
+    }
+  }
+
+  override fun onAppWidgetOptionsChanged(
+    context: Context,
+    appWidgetManager: AppWidgetManager,
+    appWidgetId: Int,
+    newOptions: Bundle?,
+  ) {
+    // The layout adapts to the new size on its own; re-render the content for the current state.
+    MediaSessionRepository.ensureStarted(context)
+    MediaWidgetRenderer.start(context)
+    MediaWidgetRenderer.updateWidget(context, appWidgetId)
+  }
+
+  override fun onEnabled(context: Context) {
+    super.onEnabled(context)
+    MediaSessionRepository.ensureStarted(context)
+    MediaWidgetRenderer.start(context)
+  }
 }

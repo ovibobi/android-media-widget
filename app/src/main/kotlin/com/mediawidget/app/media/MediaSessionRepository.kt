@@ -33,20 +33,13 @@ import kotlin.math.max
  * notification access, [MediaSessionManager.getActiveSessions] returns a [MediaController] for
  * every player that currently exposes a media session (Spotify, YouTube Music, Tidal, ...).
  *
- * Two flows are published:
- * - [state]: full snapshot, updated on every media session event; used by the app shell, which
- *   animates the playback position locally.
- * - [widgetState]: only re-emits when something the widget actually renders changes (track,
- *   artwork, play state, controls, session, access) or when the playback position jumps (seek /
- *   restart). The widget does NOT get refreshed once per second while a track plays — the elapsed
- *   time on the widget ticks by itself inside a native Chronometer. This avoids the full widget
- *   re-inflation (blink / elements jumping) some launchers such as HyperOS perform on every
- *   RemoteViews update.
+ * [state] is a snapshot that is re-published on every media session event (metadata, playback
+ * state, active-session list, access changes, artwork load). Consumers (the app shell and the
+ * widget renderer) extrapolate the playback position locally from [NowPlayingState.positionMs].
  */
 object MediaSessionRepository {
   private const val TAG = "MediaSessionRepo"
   private const val ARTWORK_MAX_SIZE_PX = 192
-  private const val POSITION_RESYNC_TOLERANCE_MS = 2_000L
 
   private val mainHandler = Handler(Looper.getMainLooper())
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -54,16 +47,12 @@ object MediaSessionRepository {
   private val _state = MutableStateFlow(NowPlayingState())
   val state: StateFlow<NowPlayingState> = _state.asStateFlow()
 
-  private val _widgetState = MutableStateFlow(NowPlayingState())
-  val widgetState: StateFlow<NowPlayingState> = _widgetState.asStateFlow()
-
   private var appContext: Context? = null
 
   // Everything below is guarded by `synchronized(this)`.
   private val trackedControllers = mutableListOf<TrackedController>()
   private var sessionsListenerRegistered = false
   private var selectedController: MediaController? = null
-  private var widgetStateBaseAtMs: Long = 0L
   private var artworkSourceKey: String? = null
   private var selectedArtwork: Bitmap? = null
   private var artworkRequestId: Int = 0
@@ -241,8 +230,7 @@ object MediaSessionRepository {
     val listenerEnabled = hasNotificationAccess(app)
     if (!listenerEnabled || trackedControllers.isEmpty()) {
       clearSelectionLocked()
-      val empty = NowPlayingState(listenerEnabled = listenerEnabled)
-      updateStatesLocked(empty, SystemClock.elapsedRealtime())
+      _state.value = NowPlayingState(listenerEnabled = listenerEnabled)
       return
     }
 
@@ -258,7 +246,7 @@ object MediaSessionRepository {
     val index = pickActiveSessionIndex(candidates)
     if (index == null) {
       clearSelectionLocked()
-      updateStatesLocked(NowPlayingState(listenerEnabled = true), SystemClock.elapsedRealtime())
+      _state.value = NowPlayingState(listenerEnabled = true)
       return
     }
 
@@ -268,10 +256,9 @@ object MediaSessionRepository {
     val now = SystemClock.elapsedRealtime()
 
     if (selectedController !== controller) {
+      // A fresh MediaController instance for the selected session (e.g. after refresh) must not
+      // reset the artwork: updateArtworkLocked() keeps it when the artwork source is unchanged.
       selectedController = controller
-      artworkSourceKey = null
-      selectedArtwork = null
-      artworkRequestId++
     }
 
     val playbackStateCode = playbackState?.state ?: PlaybackState.STATE_NONE
@@ -316,32 +303,7 @@ object MediaSessionRepository {
       canSkipPrevious = canSkipPrevious,
       artwork = selectedArtwork,
     )
-    updateStatesLocked(newState, now)
-  }
-
-  /**
-   * Publishes [newState] to the app flow and, only when something the widget renders changed (or
-   * the position jumped), to the widget flow.
-   */
-  private fun updateStatesLocked(newState: NowPlayingState, nowElapsedMs: Long) {
     _state.value = newState
-    val previousWidgetState = _widgetState.value
-    val elapsedSinceWidgetUpdate = (nowElapsedMs - widgetStateBaseAtMs).coerceAtLeast(0L)
-    val expectedPositionMs = if (previousWidgetState.isPlaying) {
-      previousWidgetState.positionMs + elapsedSinceWidgetUpdate
-    } else {
-      previousWidgetState.positionMs
-    }
-    if (shouldPublishWidgetState(
-        previous = previousWidgetState,
-        next = newState,
-        expectedPositionMs = expectedPositionMs,
-        positionToleranceMs = POSITION_RESYNC_TOLERANCE_MS,
-      )
-    ) {
-      _widgetState.value = newState
-      widgetStateBaseAtMs = nowElapsedMs
-    }
   }
 
   /** Estimates the position at [nowElapsedMs] from the player's last reported position and speed. */
@@ -377,17 +339,20 @@ object MediaSessionRepository {
     if (sourceKey == artworkSourceKey) return
 
     artworkSourceKey = sourceKey
-    selectedArtwork = null
     val requestId = ++artworkRequestId
     when {
-      inlineBitmap != null -> scope.launch {
-        val scaled = runCatching { scaleArtwork(inlineBitmap, ARTWORK_MAX_SIZE_PX) }.getOrNull()
-        onArtworkLoaded(requestId, sourceKey, scaled)
+      inlineBitmap != null -> {
+        // Scale inline immediately so a track change publishes text and artwork in one state.
+        selectedArtwork = runCatching { scaleArtwork(inlineBitmap, ARTWORK_MAX_SIZE_PX) }.getOrNull()
       }
-      artUri != null -> scope.launch {
-        val loaded = loadArtworkFromUri(app, artUri, ARTWORK_MAX_SIZE_PX)
-        onArtworkLoaded(requestId, sourceKey, loaded)
+      artUri != null -> {
+        selectedArtwork = null
+        scope.launch {
+          val loaded = loadArtworkFromUri(app, artUri, ARTWORK_MAX_SIZE_PX)
+          onArtworkLoaded(requestId, sourceKey, loaded)
+        }
       }
+      else -> selectedArtwork = null
     }
   }
 
@@ -395,13 +360,8 @@ object MediaSessionRepository {
     synchronized(this) {
       if (requestId != artworkRequestId || sourceKey != artworkSourceKey) return
       selectedArtwork = bitmap
-      if (bitmap != null) {
-        // Artwork arrived asynchronously: refresh both flows with the loaded bitmap.
-        val now = SystemClock.elapsedRealtime()
-        _state.value = _state.value.copy(artwork = bitmap)
-        _widgetState.value = _widgetState.value.copy(artwork = bitmap)
-        widgetStateBaseAtMs = now
-      }
+      // Artwork arrived asynchronously: publish it together with the current state.
+      _state.value = _state.value.copy(artwork = bitmap)
     }
   }
 
