@@ -55,6 +55,8 @@ app/src/main/res/
                                    previewImage bitmap fallback for older launchers
 docs/
   screenshots/widget-{playing,paused}.png  The README captures above
+  install/                         Direct-APK install and notification-access captures (see
+                                   "Install the APK directly")
 ```
 
 ## How the media integration works
@@ -266,6 +268,93 @@ gh attestation verify media-widget-<tag>.apk --repo ovibobi/media-widget \
 > GitHub Enterprise Cloud, the attestation step fails: the workflow marks that step
 > `continue-on-error`, warns in the run summary and release notes, and still publishes the APK
 > plus `SHA256SUMS.txt`.
+
+## Install the APK directly (sideload)
+
+You can install a release APK straight from the phone's browser or file manager instead of building
+from source. Download `media-widget-<version>.apk` from the
+[Releases page](https://github.com/ovibobi/media-widget/releases) (for example
+[`v1.0`](https://github.com/ovibobi/media-widget/releases/tag/v1.0)), then check its SHA-256 before
+installing: `Get-FileHash .\media-widget-v1.0.apk -Algorithm SHA256` (or
+`certutil -hashfile media-widget-v1.0.apk SHA256`) on Windows, `sha256sum media-widget-v1.0.apk`
+on Linux/macOS. The v1.0 APK's digest is
+`6ebbafd8ed19bb462265ef8ce8ae15c03572671e0c065117446618180aed2d3e` (also published in
+`SHA256SUMS.txt` with the release).
+
+Android's Google Play Protect blocks this APK when it is installed from outside the Play Store,
+because Media Widget declares the notification-listener service it uses to read media sessions
+("This app can request access to sensitive data"). The steps below were captured on a Xiaomi 17
+Ultra running Android 17 / HyperOS 4.0.3; labels and menu paths vary by Android version and OEM
+(for example some builds expose an additional **Enhanced fraud protection** toggle under
+**Settings → Security & privacy → Google Play Protect**).
+
+1. **Open the downloaded APK** in Files / Downloads and tap `media-widget-v1.0.apk`.
+2. **Allow installs from this source.** Android shows *Permission required* ("your phone currently
+   isn't allowed to install unknown apps from this source") for File Manager. Tap **Settings** and
+   turn on **Allow from this source**. (If you tap the APK from the browser's Downloads list
+   instead, allow that browser.)
+3. **Tap Install.** Returning to the installer shows **Install this app?** — tap **Install**.
+4. **Play Protect blocks the install.** *Google Play Protect — App blocked to protect your device*
+   only offers **OK**; tapping it ends in *App not installed*. The app cannot be installed while
+   Play Protect scanning is active.
+5. **Open Play Protect settings.** In the Play Store tap your profile avatar → **Play Protect** →
+   the gear icon, or open **Settings → Privacy → Google Play Protect** (it opens the same screen).
+6. **Turn off Scan apps with Play Protect.** Choose **Pause** in the confirmation dialog (scanning
+   stays off until it is turned back on, or automatically resumes the next day) or **Turn off**;
+   confirm with the phone's fingerprint or PIN. The settings page then reads *App scanning is
+   paused. It will automatically turn on again tomorrow.*
+7. **Install the APK again** from Files → **Install** on the **Install this app?** prompt. When the
+   check passes, the installer shows *Passed security tests — No risks detected* (Media Widget,
+   Version 1.0) with an **Open** button.
+8. **Open Media Widget.** The app opens on its setup screen with an **Open notification access
+   settings** button.
+9. **Open notification access settings.** Tap **Open notification access settings**; Android
+   Settings opens the **Notification read, reply and control** list (Android 17's name for
+   notification access; older versions call it **Notification access** or **Device & app
+   notifications**). Tap **Media Widget** under **Not allowed**.
+10. **Allow the restricted setting.** On the Media Widget page **Allow notification access** is
+    greyed out and labelled *Controlled by restricted setting* (Android restricts sensitive
+    permissions for apps installed outside an app store). Tap it once to see the *App was denied
+    access* dialog, then tap **Close**. Open **Settings → Apps → Manage apps → Media Widget** (or
+    long-press the app icon → **App info**), scroll to **Advanced settings** and turn on **Allow
+    restricted settings**. On HyperOS this is a switch on the App info page; on other Android
+    versions it lives in the App info **⋮** menu. Return to **Notification read, reply and
+    control** and open **Media Widget** again.
+11. **Turn on Allow notification access.** Turn on **Allow notification access** (leave the four
+    category switches — **Real-time**, **Conversations**, **Notifications**, **Silent** — on).
+    HyperOS then shows a **Danger** warning about *"Read and control notifications"*: tick **I'm
+    aware of the possible risks, and assume all possible consequences voluntarily**, wait for the
+    **OK** countdown to finish, and tap **OK**. Plain Android shows a standard *Allow notification
+    access?* confirmation instead.
+12. **Confirm the app is connected.** Back in Media Widget the setup card is replaced by **Now
+    playing** (the current track from the phone) with **Manage access**, followed by the **Add the
+    widget to your home screen** steps.
+13. **Re-enable Play Protect.** Go back to Play Store → **Play Protect** → settings and turn **Scan
+   apps with Play Protect** back on. You can also revoke **Install unknown apps** for the file
+   manager under **Settings → Apps → Special app access → Install unknown apps** (or the
+   *Permission required* → **Settings** page) once the install is done.
+
+| Step | Screenshot |
+| --- | --- |
+| Step 1 — Tap the downloaded APK in Files | ![Files showing media-widget-v1.0.apk in Downloads](docs/install/01-open-apk.png) |
+| Step 2 — Android asks for permission to install unknown apps | ![Permission required dialog for File Manager](docs/install/02-permission-required.png) |
+| Step 2 — Allow from this source for File Manager | ![Install unknown apps: Allow from this source for File Manager](docs/install/03-install-unknown-apps.png) |
+| Step 3 — Install this app? | ![Install this app? prompt for Media Widget](docs/install/04-install-prompt.png) |
+| Step 4 — Google Play Protect blocks the install | ![Google Play Protect: App blocked to protect your device](docs/install/05-play-protect-blocked.png) |
+| Step 4 — App not installed | ![App not installed dialog for Media Widget](docs/install/06-app-not-installed.png) |
+| Step 5 — Play Protect settings (before) | ![Play Protect settings with Scan apps with Play Protect on](docs/install/07-play-protect-settings.png) |
+| Step 6 — Pause app scanning confirmation | ![Pause app scanning instead dialog](docs/install/08-pause-app-scanning.png) |
+| Step 6 — App scanning paused | ![Play Protect settings with app scanning paused](docs/install/09-scan-paused.png) |
+| Step 7 — Installer verification passed | ![Passed security tests, Media Widget 1.0, Open](docs/install/10-installed.png) |
+| Step 8 — Media Widget setup screen | ![Media Widget setup screen with Open notification access settings](docs/install/11-app.png) |
+| Step 9 — Settings: Notification read, reply and control list | ![Android Settings notification access list with Media Widget not allowed](docs/install/12-notification-access-settings.png) |
+| Step 10 — Allow notification access is controlled by restricted setting | ![Media Widget notification access page showing Controlled by restricted setting](docs/install/13-restricted-setting-warning.png) |
+| Step 10 — Allow restricted settings in App info | ![Media Widget App info with Allow restricted settings off under Advanced settings](docs/install/14-allow-restricted-settings.png) |
+| Step 11 — Allow notification access switch now available | ![Media Widget notification access page with Allow notification access off and enabled](docs/install/15-allow-notification-access.png) |
+| Step 11 — HyperOS Danger warning | ![Danger warning for Read and control notifications with acknowledgment checkbox and OK countdown](docs/install/16-hyperos-danger-warning.png) |
+| Step 11 — Tick the acknowledgment and tap OK | ![Danger warning with the acknowledgment checked and OK enabled](docs/install/17-hyperos-danger-confirmed.png) |
+| Step 11 — Notification access granted | ![Media Widget notification access page with Allow notification access and all categories on](docs/install/18-notification-access-granted.png) |
+| Step 12 — App after access is granted | ![Media Widget showing Now playing and Add the widget to your home screen](docs/install/19-app-after-access.png) |
 
 To use the widget: allow notification access from the app's setup card (or via
 `adb shell cmd notification allow_listener ...`), then long-press an empty area of the home
