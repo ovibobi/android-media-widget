@@ -1,130 +1,169 @@
-﻿# Media Widget â€” project start report
+# Media Widget — project report
 
-Date: 2026-12-18
-Workspace: `<workspace>`
+Last updated: 2026-12-18 (project started 2026-12-18)
+Workspace: `<workspace>` (git repository `ovibobi/media-widget`, branch `main`)
 
-## 1. What was in the workspace
+> This file started as the kickoff report when the workspace was empty. It has been refreshed to
+> describe the **current** project. For the chronological engineering log (every feature, fix and
+> verification run) see [`media-integration-report.md`](media-integration-report.md).
 
-- The workspace was **empty** (no files, no README, no notes) and **not a git repository**
-  (`git status` returned "not a git repository"). Version control was therefore left alone.
-- One environment issue was encountered and fixed first: the DSH Windows sandbox could not
-  provision the workspace because the folder lacked an effective `WRITE_OWNER` right for the
-  signed-in user. The bundled ACL diagnosis/repair script added a full-control allow entry for
-  the signed-in user on `<workspace>` (contents and owner unchanged). Backup
-  and report are in `<workspace-acl-recovery>\`
-  (report `acl-report-f23e20bfab154fd9b4283fa71a713baa.jsonl`, recovery script
-  `acl-backup-a913fd330f084b7eac0f9fbf1893940a.json.ps1`). This folder is outside the project
-  workspace; keep or delete it as you prefer.
+## 1. Project summary
 
-## 2. Toolchain used
+**Media Widget** is a one-row (4×1) home-screen media widget for Android that mirrors whatever is
+playing on the phone — the same `MediaSession` that powers the notification-shade media controls —
+and controls it with previous / play-pause / next buttons.
 
-- Android Studio bundled JBR JDK 25 (`C:\Program Files\Android\Android Studio\jbr`)
-- Android SDK `%LOCALAPPDATA%\Android\Sdk`, platforms `android-36` and `android-37.0`,
-  build-tools `37.0.0`
-- Official `android` CLI 1.1.17205650 (`cmdline-tools\latest\bin\android.exe`)
-- Emulator `medium_phone` (API 36, Android 16, google_apis_playstore, x86_64)
+- **Player-agnostic**: uses `MediaSessionManager.getActiveSessions()` via a
+  `NotificationListenerService`, so YouTube Music, Tidal, Spotify, podcasts, browsers, etc. all work
+  without a per-app integration. Verified live with YouTube Music and Tidal.
+- **App shell**: Jetpack Compose (Material 3) with the notification-access flow, a live
+  "Now playing" card with controls, and an "Add widget to home screen" pin button (API 26+).
+- **Widget**: classic Android `RemoteViews` (`AppWidgetProvider` + XML layout) with **partial
+  in-place updates** (`AppWidgetManager.partiallyUpdateAppWidget`). This avoids launcher
+  re-inflation (HyperOS blink) and lets the progress bar and elapsed clock advance every second
+  while interactions update text/icons/artwork in place.
+- **Widget layout** (chosen variant B from the HTML mockup rounds in `docs/mockups/`): dark 24 dp
+  rounded card; full-bleed album art flush with the left edge (rounded left corners, square right
+  edge); title + artist and round prev / play-pause / next buttons; right-aligned self-ticking
+  `elapsed / duration` clock; a 4 dp progress bar spanning the full content column width underneath
+  the text and buttons. 4×1 (`minWidth` 250 dp, `minHeight` 40 dp, horizontal resize only).
+- **Docs & screenshots**: `README.md` (overview, screenshots, architecture, tests, build),
+  `docs/media-integration-report.md` (engineering log), `docs/mockups/` (design explorations),
+  `docs/screenshots/` (README captures from the phone).
 
-## 3. What was created
+## 2. Toolchain
 
-Scaffolded with the official CLI:
+- Android Studio bundled JBR JDK 25 (`C:\Program Files\Android\Android Studio\jbr`), Kotlin
+  toolchain 17
+- Android SDK: platforms `android-37.0`, build-tools `37.0.0`; `JAVA_HOME` / `ANDROID_HOME` set for
+  Gradle; `android.suppressUnsupportedCompileSdk=37.0` in `gradle.properties`
+- Official `android` CLI `1.1.17205650` scaffolded the project
+- AGP 9.0.1, Gradle 9.1.0 (wrapper), Kotlin 2.3.20, Compose BOM 2026.03.01
+- compileSdk / targetSdk 37, minSdk 24
+- Emulator `medium_phone` (API 36, Android 16, google_apis_playstore, x86_64) for verification and
+  instrumented tests; physical test device: Xiaomi 17 Ultra (HyperOS, Android 17) over wireless adb
+- Jetpack Glance 1.2.0 was used for the first widget implementation and has since been **removed**
+  (the widget is now classic RemoteViews)
+
+## 3. Current project layout
 
 ```
-android create empty-activity --name "Media Widget" --application-id com.mediawidget.app --namespace com.mediawidget.app --output .
+app/src/main/kotlin/com/mediawidget/app/
+  MediaWidgetApplication.kt        Starts media tracking + the widget renderer
+  MainActivity.kt                  Launcher activity (edge-to-edge Compose shell)
+  ui/home/MediaWidgetHomeScreen.kt App shell: notification-access flow, now-playing card, pin button
+  ui/theme/                        Material 3 theme for the app shell
+  media/
+    MediaNotificationListener.kt   NotificationListenerService granting access to media sessions
+    MediaSessionRepository.kt      Tracks active MediaControllers, selected session, metadata,
+                                   artwork, position estimation and transport controls
+    NowPlayingState.kt             Snapshot model + selection/progress/time formatting helpers
+  widget/
+    MediaWidgetReceiver.kt         AppWidgetProvider: full render of the widget layout
+    MediaWidgetActionReceiver.kt   Receives widget button broadcasts (prev / play-pause / next)
+    MediaWidgetRenderer.kt         RemoteViews renderer: full render + in-place partial updates
+                                   + 1 s progress-bar ticker while playing
+app/src/main/res/
+  xml/media_widget_info.xml        AppWidgetProviderInfo (4x1 one-row, horizontally resizable)
+  layout/media_widget_root.xml     Widget layout with stable view ids for partial updates
+  layout/media_widget_loading.xml  Placeholder shown until the first full render
+  drawable/widget_*.xml            Card/artwork/control/progress backgrounds
+  drawable/ic_{play,pause,skip_previous,skip_next,music_note}.xml  Widget icons
+app/src/test/.../media/NowPlayingStateTest.kt              local JUnit tests (11)
+app/src/androidTest/.../media/MediaSessionRepositoryTest.kt  end-to-end MediaSession tests (2)
+app/src/androidTest/.../ui/home/MediaWidgetHomeScreenTest.kt Compose UI test (1)
+docs/                            report, engineering log, mockups, README screenshots
 ```
 
-The template generated AGP 9.0.1, Gradle 9.1.0 wrapper, Kotlin 2.3.20, Compose BOM 2026.03.01,
-compileSdk/targetSdk 37, minSdk 24. The template's sample navigation/data demo code (Navigation3,
-serialization plugin, DataRepository, MainScreen/ViewModel and their tests) was replaced with a
-Media Widget specific app:
+## 4. How it works
 
-- `app/src/main/kotlin/com/mediawidget/app/widget/MediaWidget.kt` â€” `GlanceAppWidget` UI: dark
-  rounded card with artwork placeholder, title, artist, previous / play-pause / next controls;
-  whole widget opens `MainActivity`.
-- `.../widget/MediaWidgetReceiver.kt` â€” `GlanceAppWidgetReceiver` (registered AppWidget provider).
-- `.../widget/MediaWidgetActions.kt` â€” Glance `ActionCallback`s for play/pause, previous, next.
-- `.../widget/MediaWidgetStateStore.kt` â€” per-widget playback state persisted in Glance
-  `PreferencesGlanceStateDefinition` and re-rendered with `updateAppWidgetState` + `update`.
-- `.../widget/WidgetPlaybackState.kt` â€” playback state model, transitions, and `DemoPlaylist`
-  (3 placeholder tracks) standing in for a real media source.
-- `app/src/main/kotlin/com/mediawidget/app/ui/home/MediaWidgetHomeScreen.kt` â€” minimal Compose app
-  shell with setup steps, an "Add widget to home screen" pin button (`AppWidgetManager.requestPinAppWidget`,
-  API 26+ when the launcher supports it), and a note that playback is demo data for now.
-- `app/src/main/res/xml/media_widget_info.xml` â€” 4x2 resizable home-screen widget info.
-- `app/src/main/res/layout/media_widget_loading.xml`, vector icons
-  `ic_{music_note,play,pause,skip_previous,skip_next}.xml`, updated strings and manifest receiver.
-- Dependencies: added Jetpack Glance 1.2.0 (`androidx.glance:glance`, `androidx.glance:glance-appwidget`);
-  removed unused Navigation3 / serialization / coroutines-test entries.
-- `gradle.properties`: added `android.suppressUnsupportedCompileSdk=37.0`.
-- Tests: local JUnit `WidgetPlaybackStateTest` (4 tests) and instrumented
-  `MediaWidgetHomeScreenTest` (compiled via `assembleDebugAndroidTest`).
-- `README.md` â€” project overview, layout, toolchain, build/run commands and next steps.
+1. **Access** — the user enables **Media Widget** under system **Notification access**;
+   `MediaNotificationListener` receives media-session callbacks.
+2. **Tracking** — `MediaSessionRepository` registers callbacks on all active `MediaController`s,
+   picks the session to mirror (playing first, else most recently active), estimates playback
+   position from `PlaybackState` (`position + elapsed × speed`), reads duration/title/artist/album
+   from metadata, and publishes a `NowPlayingState` `StateFlow`.
+3. **Artwork** — inline bitmaps from `METADATA_KEY_ART` / `METADATA_KEY_ALBUM_ART` (scaled to
+   192 px, synchronously so text + art publish together) or URI artwork
+   (`METADATA_KEY_ART_URI` / `METADATA_KEY_ALBUM_ART_URI`, content thumbnails with stream
+   fallback). Inline bitmaps are compared **by content**, so when a player publishes a skip in
+   stages (new title first, new bitmap in a later metadata update with identical text) the cover is
+   replaced as soon as the new bitmap arrives instead of sticking on the previous song's artwork.
+4. **Actions** — buttons use explicit `PendingIntent` broadcasts to `MediaWidgetActionReceiver`,
+   which calls `MediaSessionRepository.togglePlayPause()` / `skipNext()` / `skipPrevious()` →
+   `TransportControls` on the selected controller. Unsupported buttons are dimmed/disabled. Tapping
+   the widget body opens the player that owns the session (or the app when there is no session).
+5. **Rendering** — `MediaWidgetRenderer` renders the layout once per widget
+   (`MediaWidgetReceiver.onUpdate` → `updateAppWidget`) and applies all later changes with partial
+   updates (`partiallyUpdateAppWidget`):
+   - state changes (title/artist, artwork, play/pause icon, button availability, clock base,
+     duration text, progress, placeholder vs. content) are a single partial update applied to the
+     existing views;
+   - a 1 s ticker sends progress-only partial updates while playing, so the bar advances by itself;
+   - the elapsed clock is a native `Chronometer` that ticks in the launcher process;
+   - the clock row and progress bar are always kept in the layout while a session is shown (empty
+     bar + elapsed clock if the duration is briefly unknown), so skipping tracks never makes the
+     row jump up or down.
 
-## 4. Decisions and deviations
+## 5. Decisions and deviations
 
-- **AGP version**: kept the official CLI template's AGP 9.0.1 / Gradle 9.1.0 instead of bumping to
-  a newer AGP. AGP 9.0.1 prints an advisory warning that it was tested only up to compile SDK 36.1
-  when compiling against the installed platform android-37.0 (`compileSdk = 37`). The build
-  succeeds; the warning is silenced with `android.suppressUnsupportedCompileSdk=37.0`, as AGP
-  itself suggests. Upgrading AGP is an optional follow-up and would need its matching Gradle
-  version.
-- **Playback is a demo playlist**: no real media integration yet. The widget's play/pause/skip
-  actions drive a small built-in playlist persisted per widget, so the widget and its actions can
-  be used and verified end to end. Real `MediaSession` / notification-listener integration is the
-  next milestone.
-- **Pin button added to the app shell**: lets the app ask the launcher to place the widget. It is
-  disabled with an explanation on API < 26 or launchers without `isRequestPinAppWidgetSupported`.
-- **No widget-picker preview layout**: the launcher picker shows the app icon placeholder for now
-  (optional `previewLayout` / `previewImage` is a follow-up).
-- **No git repo**: per the task instructions, version control setup was left alone.
-- **Sandbox note**: `android` CLI and Gradle had to be run with escalated (full-access) sandbox
+- **AGP version**: kept the template's AGP 9.0.1 / Gradle 9.1.0; AGP prints an advisory warning for
+  compile SDK 37.0, silenced by `android.suppressUnsupportedCompileSdk=37.0` as AGP documents.
+  Upgrading AGP remains an optional follow-up.
+- **Real media sessions instead of demo data**: the initial demo playlist / Glance state store was
+  replaced by `MediaSessionRepository` + `MediaNotificationListener`.
+- **Classic RemoteViews instead of Jetpack Glance**: Glance always re-emits a full RemoteViews
+  tree, which HyperOS re-inflates on every update (visible blink and elements jumping). The widget
+  was redesigned as a classic `AppWidgetProvider` + XML layout using partial updates, which
+  applies changes in place. This is what makes the self-advancing progress bar and flash-free
+  interactions (play/pause/next/previous) possible on HyperOS.
+- **4×1 one-row design, variant B**: chosen from HTML mockup rounds in `docs/mockups/`
+  (`widget-4x1.html`, `widget-4x1-round2.html`, `widget-4x1-round3.html`): flush-left full-bleed
+  artwork, title/artist + controls, right-aligned clock above a full-content-width progress bar.
+  Earlier 4×2-bound widget instances on a launcher keep their old cell size until removed and
+  re-added.
+- **Always-visible progress bar**: fixed a layout jump during skips where hiding the bar when a
+  player omitted duration shortened the centred content column.
+- **Staged metadata**: some players (e.g. Tidal) announce a skip in two steps; the new title can be
+  visible for a frame or two with the old cover until the player publishes the new bitmap, at
+  which point the widget swaps it in immediately.
+- **Pin button in the app shell**: `AppWidgetManager.requestPinAppWidget` (API 26+, launcher
+  support checked).
+- **No widget-picker preview layout** (optional `previewLayout` / `previewImage` follow-up).
+- **No seeking**: progress is display-only on the widget and in the app shell.
+- **Git**: the repo was initialised and pushed to GitHub (`ovibobi/media-widget`, private, branch
+  `main`) after the initial scaffold. Per the owner's standing rule, commits and pushes are only
+  made with explicit approval.
+- **Sandbox note**: `android` CLI, Gradle and the emulator need escalated (full-access) sandbox
   permissions because they write caches under `%USERPROFILE%\.gradle` / `%USERPROFILE%\.android`
-  and temp folders outside the workspace; the emulator also had to be launched with escalation.
+  and temp folders outside the workspace.
 
-## 5. Build and run evidence
+## 6. Verification (current)
 
-All commands run from `<workspace>` with `JAVA_HOME` and `ANDROID_HOME` set.
+| Check | Result |
+| --- | --- |
+| Build | `gradlew assembleDebug testDebugUnitTest assembleDebugAndroidTest` → `BUILD SUCCESSFUL` |
+| Unit tests | `NowPlayingStateTest`: 11 tests, 0 failures (progress/time formatting, `progressLevel`, live-position extrapolation, active-session selection) |
+| Instrumented tests (emulator API 36) | `connectedDebugAndroidTest`: 3 tests, 0 failures, 0 skipped — `MediaSessionRepositoryTest.activeSession_isMirroredAndControlled`, `MediaSessionRepositoryTest.artwork_followsBitmapChangesEvenWhenTrackTextStaysTheSame`, `MediaWidgetHomeScreenTest.headline_andWidgetSetupSteps_areShown` |
+| Widget provider | `dumpsys appwidget`: 4×1, `min=(64001x10241)` (250×40 dp), `resizeMode=1` horizontal, `widgetCategory=1`; `initialLayout`/layout ids valid |
+| Emulator: live session | Rendered live test session with artwork, title/artist, clock and progress; pause/next/previous work; progress bar advances every second in place; partial updates produce only localized frame changes (no blank/re-inflate) |
+| Emulator: staged skip | Progress-bar track never disappears, button position constant (no layout shift), artwork switches from old to new bitmap for the same title/artist/album |
+| Phone (Xiaomi 17 Ultra, HyperOS, Android 17) | Live mirroring with YouTube Music and Tidal; in-place interaction recording: 0 frame transitions > 50 %, only artwork region changes on track change, bar tip and clock advance per second; staged-skip recording: progress-bar band constant (51.7–52.1), button centroid constant (no vertical shift), artwork mean colour changed correctly across all three tracks |
+| Screenshots | Committed README captures in `docs/screenshots/`; wider verification contact sheets in `app/build/outputs/screenshots/` (build output, not committed) |
 
-| Step | Command | Result |
-| --- | --- | --- |
-| Baseline template build | `.\gradlew.bat assembleDebug --console=plain` | `BUILD SUCCESSFUL in 2m 1s` (downloaded Gradle 9.1.0 + deps) |
-| Full build + tests | `.\gradlew.bat assembleDebug testDebugUnitTest assembleDebugAndroidTest --console=plain` | `BUILD SUCCESSFUL in 15s` |
-| Unit tests | `app/build/test-results/testDebugUnitTest/*.xml` | `WidgetPlaybackStateTest`: tests=4, failures=0, errors=0, skipped=0 |
-| Debug APK | `app/build/outputs/apk/debug/app-debug.apk` | 14,023,236 bytes; manifest contains `com.mediawidget.app.widget.MediaWidgetReceiver` with `APPWIDGET_UPDATE` filter and `android.appwidget.provider` metadata |
-| Instrumented test APK | `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` | 1,003,314 bytes; compiles and packages |
-| Emulator boot | `emulator -avd medium_phone -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect` | `sys.boot_completed=1` after 31s; API 36 / Android 16 / 1080x2400 |
-| Install | `adb install -r app\build\outputs\apk\debug\app-debug.apk` | `Success` |
-| Launch | `adb shell am start -W -n com.mediawidget.app/.MainActivity` | `Status: ok`, `LaunchState: COLD`; `topResumedActivity=com.mediawidget.app/.MainActivity` |
-| Widget provider registration | `adb shell dumpsys appwidget` | provider `com.mediawidget.app/com.mediawidget.app.widget.MediaWidgetReceiver`, `resizeMode=3`, `widgetCategory=1` |
-| Widget picker | long-press home â†’ Widgets â†’ search "Media" | "Media Widget", 4 x 2, description shown |
-| Add to home screen | tap "Add widget to home screen" in app â†’ "Add to home screen" in launcher dialog | widget id 4 bound to Nexus Launcher (`Widgets: [0] id=4`, span 4x2) |
-| Widget rendering | `adb shell screencap` after HOME | dark card with note icon, "Midnight Drive / Demo Playlist", previous / play / next buttons |
-| Play/pause action | `adb shell input tap 500 460` on the widget | play icon changed to pause icon (playing) |
-| Next action | `adb shell input tap 640 460` on the widget | title changed to "Neon Skyline", pause icon retained |
-| Widget body tap | `adb shell input tap 850 500` | `topResumedActivity=com.mediawidget.app/.MainActivity` (tap on body opens app) |
-| Crash check | `adb logcat -d` filtered for `FATAL EXCEPTION` / `AndroidRuntime` | none |
+## 7. Where the project stands / next steps
 
-The emulator was shut down afterwards with `adb emu kill`.
+The app is feature-complete for the current scope: real media-session mirroring, 4×1 widget with
+in-place updates, live progress bar and clock, and working transport controls, verified on the
+emulator and on a HyperOS phone. The docs are refreshed and the GitHub repository is up to date.
 
-Screenshots kept in `app/build/outputs/screenshots/` (build output, ignored by git):
+Suggested next steps if the owner wants to continue:
 
-- `app_home_v2.png` â€” app shell with the "Add widget to home screen" button
-- `pin1_dialog.png` â€” launcher pin-widget dialog
-- `home_with_widget.png` â€” Media Widget rendered on the home screen (paused, first demo track)
-- `widget_after_play_tap.png` â€” after tapping play (pause icon shown)
-- `widget_after_next_tap.png` â€” after tapping next ("Neon Skyline", playing)
-
-## 6. Where the project stands / next steps
-
-The project builds cleanly, unit tests pass, the APK installs and launches on `medium_phone`, and
-the Glance widget can be added to the home screen and its actions work on-device.
-
-Suggested next steps for the owner:
-
-1. Wire the widget to a real media source: `MediaSessionManager.getActiveSessions()` via a
-   notification-listener permission flow, or a `MediaBrowser` connection to a chosen player; route
-   play/pause/skip actions to the real player.
-2. Show real album art and a playback progress bar in the widget.
-3. Add a widget-picker preview layout and, if needed, a configuration activity.
-4. Decide whether to upgrade AGP to a release officially supporting compile SDK 37 (and align the
-   Gradle wrapper version), once the official `android` CLI template moves to it.
-5. Optional: initialise git and commit this starting point if version control is wanted.
+1. **Seeking** on the widget / in the app shell (`TransportControls.seekTo`).
+2. **Multiple sessions**: a picker or per-widget player preference instead of "playing, else most
+   recent".
+3. **Widget-picker preview** layout and, optionally, a widget configuration activity.
+4. **AGP upgrade** once an AGP release officially supporting compile SDK 37 is available (with the
+   matching Gradle wrapper version).
+5. Optional polish: show a dedicated "staged" state while a player announces a skip, and support
+   longer/expanded widget sizes or a second layout for taller cells.
