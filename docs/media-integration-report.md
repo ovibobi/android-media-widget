@@ -169,3 +169,54 @@ Trade-off: the widget no longer draws a moving progress bar, only a self-ticking
 time. Restoring a bar on the widget would require either periodic updates (brings the HyperOS
 blink back) or replacing the Glance widget with a classic RemoteViews provider using
 `partiallyUpdateAppWidget` (leaves the Glance-based widget architecture).
+
+## Follow-up: one-row (4×1) redesign — variant B (2026-12-18)
+
+### Design exploration
+
+The owner explored a narrower one-row widget through HTML mockups (shown inline in chat, saved
+under `docs/mockups/`):
+
+- `widget-4x1.html` — round 1: compact classic, compact + progress, full-bleed artwork, light theme.
+- `widget-4x1-round2.html` — round 2: full-bleed artwork + wide progress bar variants.
+- `widget-4x1-round3.html` — round 3: fixed the dark strip left of the artwork (the mock card's
+  horizontal padding was in front of the art); artwork now flush with the card's left edge.
+  Variant chosen by the owner: **B · Flush-left art + longer bar, clock above**.
+
+### Implemented widget (variant B)
+
+- `res/xml/media_widget_info.xml`: 4×1 provider — `minWidth=250dp`, `minHeight=40dp`,
+  `minResizeWidth=180dp`, `minResizeHeight=40dp`, `resizeMode=horizontal`,
+  `targetCellWidth=4`, `targetCellHeight=1` (was 4×2 with `minHeight=110dp`).
+- `widget/MediaWidget.kt`:
+  - root `Row`: dark card `#14141B`, 24 dp corner radius, clickable (opens the player), right
+    padding 14 dp only — the artwork is flush with the card's left/top/bottom edges;
+  - full-bleed square artwork (`LocalSize`-based size: full cell height, clamped 56–112 dp and
+    ≤31 % of the width so narrower resizes keep room for text/buttons); album art or the dark
+    note placeholder both use 24 dp rounded corners, which match the card's left corners and
+    remove the old inset/padding strip;
+  - right column: row 1 title (15 sp bold) + artist (11.5 sp) with previous / play-pause / next
+    buttons (30 dp / 34 dp accent / 30 dp, 6 dp gaps, 15–17 dp icons); row 2 the self-ticking
+    `elapsed / duration` Chronometer + total TextView right-aligned (`android:gravity="end"` in
+    `res/layout/widget_elapsed_time.xml` — required because the embedded RemoteViews fills the
+    row width); row 3 `LinearProgressIndicator` at 4 dp height spanning the full content column
+    width, underneath both the text and the buttons;
+  - progress is computed from `widgetState` (`progressFraction(positionMs, durationMs)`), so the
+    bar updates only on real media events/seeks and never triggers periodic redraws; the clock
+    still ticks inside the launcher's Chronometer. Hidden when the player reports no duration.
+  - placeholder cards (no session / no notification access) use the same flush-left 90 dp
+    artwork tile with a note icon + title/body.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Build + unit tests | `gradlew assembleDebug testDebugUnitTest assembleDebugAndroidTest` → `BUILD SUCCESSFUL`; `NowPlayingStateTest`: 12 tests, 0 failures |
+| Instrumented tests (emulator API 36) | `ANDROID_SERIAL=emulator-5554 gradlew connectedDebugAndroidTest`: 2 tests run, 0 failures, 0 skipped (`MediaSessionRepositoryTest.activeSession_isMirroredAndControlled`, `MediaWidgetHomeScreenTest.headline_andWidgetSetupSteps_areShown`) |
+| Provider info (emulator + phone) | `dumpsys appwidget`: `min=(64001x10241)` (250×40 dp), `minResize=(46081x10241)`, `resizeMode=1` (horizontal), `widgetCategory=1` |
+| Emulator: pin fresh widget during a playing test session | Rendered as one row (~356×109 dp cell on Pixel Launcher): album art flush left (no dark strip), title "Damn" / "Nat Lefkoff", right-aligned `01:27 / 04:52`, 4 dp progress bar spanning the full content column under title, clock and buttons |
+| Emulator: widget actions | Tap play/pause → play icon, `00:42 / 04:52`, bar at 42/292; tap next → "Neon Lights / Demo Artist", pause icon, `00:02 / 03:00` |
+| Phone (HyperOS): fresh widget pinned via the app's "Add widget to home screen" button | One-row widget rendered at the top of the home page with real YouTube Music data ("Donna / The Lumineers", `00:07 / 03:06`, real album art flush left, right-aligned clock, full-width content bar). Old 4×2-bound instances persist in their old slots until removed/re-added. |
+
+Screenshots: `app/build/outputs/screenshots/widget_4x1_emu_playing.png`,
+`widget_4x1_emu_paused.png`, `widget_4x1_emu_next.png`, `phone_widget_4x1_youtubemusic.png`.

@@ -20,15 +20,16 @@ app/src/main/kotlin/com/mediawidget/app/
   media/
     MediaNotificationListener.kt   NotificationListenerService that grants access to media sessions
     MediaSessionRepository.kt      Tracks active MediaControllers, selected session, metadata,
-                                   artwork, playback progress ticker and transport controls
+                                   artwork, playback position estimation and transport controls
     NowPlayingState.kt             Snapshot model + selection/progress/time formatting helpers
   widget/
     MediaWidget.kt                 GlanceAppWidget + composable widget UI
     MediaWidgetReceiver.kt         GlanceAppWidgetReceiver (the AppWidget provider)
     MediaWidgetActions.kt          Glance ActionCallbacks: play/pause, previous, next
 app/src/main/res/
-  xml/media_widget_info.xml        AppWidgetProviderInfo (4x2, resizable, home screen)
+  xml/media_widget_info.xml        AppWidgetProviderInfo (4x1 one-row, horizontally resizable, home screen)
   layout/media_widget_loading.xml  Placeholder layout shown while Glance renders
+  layout/widget_elapsed_time.xml   Self-ticking Chronometer + duration text embedded in the widget
   drawable/ic_{play,pause,skip_previous,skip_next,music_note}.xml  Widget icons
 ```
 
@@ -68,6 +69,11 @@ app/src/main/res/
    app process (and its Glance session) was restarted. While a track plays, the widget's
    `elapsed / duration` text ticks by itself inside a native `Chronometer` embedded with Glance's
    `AndroidRemoteViews`, so no RemoteViews updates are needed between events.
+   The 4×1 widget renders full-bleed album artwork flush against the card's left edge, title +
+   artist and the round prev / play-pause / next buttons on the first row, the right-aligned
+   `elapsed / duration` clock on its own line, and a progress bar spanning the full content width
+   underneath both the text and the buttons. The bar is driven by `widgetState`, so it updates on
+   real events (play/pause, seek, track change) and stays still in between.
 
 ### Why the widget is event-driven (HyperOS / MIUI blink fix)
 
@@ -78,7 +84,9 @@ widget disappeared for a few frames and its elements jumped back into place abou
 second while music played. The widget now updates only on real media events (track change,
 play/pause, seek, skip, session/access change); the elapsed clock is rendered by a `Chronometer`
 in `res/layout/widget_elapsed_time.xml`, which ticks in the launcher process without any update
-from the app. The smooth progress bar lives only in the app's own "Now playing" card.
+from the app. The widget's progress bar reflects the position at the last event/seek (it does not
+move continuously on the widget); the continuously moving progress bar lives in the app's own
+"Now playing" card.
 
 ## Current behavior
 
@@ -87,11 +95,14 @@ from the app. The smooth progress bar lives only in the app's own "Now playing" 
     access"; tapping opens the app.
   - Access granted, nothing playing → card "Nothing playing — Start a track in Spotify, YouTube
     Music, Tidal or any player".
-  - Active session → dark 4x2 card with album art, title, artist, previous / play-pause / next
-    buttons and a self-ticking `elapsed / duration` text. The widget can be resized (4x2 default,
-    250×110 dp minimum), and the layout stretches to the launcher-provided size. It is redrawn
-    only when the track, artwork, play state, available controls or geometry change — not once
-    per second while playing.
+  - Active session → dark one-row (4×1) card: full-bleed square album art flush with the card's
+    left edge (corners follow the card's 24 dp radius), title + artist, previous / play-pause /
+    next buttons, a right-aligned self-ticking `elapsed / duration` clock, and a progress bar
+    running across the full content width underneath the text and the buttons. Horizontally
+    resizable (`minWidth` 250 dp, `minResizeWidth` 180 dp, `targetCellWidth` 4,
+    `targetCellHeight` 1; the artwork scales with the cell height, capped at ~31 % of the width).
+    It is redrawn only when the track, artwork, play state, available controls, seek position or
+    geometry change — not once per second while playing.
 - **App shell**: shows notification-access state (with a button to open the system notification
   access settings) and a live "Now playing" card with the same controls, plus the instructions and
   pin button for adding the widget.
@@ -100,9 +111,11 @@ from the app. The smooth progress bar lives only in the app's own "Now playing" 
 
 ## Known limitations / next steps
 
-1. **Seeking** — progress is display-only in the app shell (the widget no longer draws a moving
-   progress bar); tapping to seek is not implemented yet (the transport calls can be extended
-   with `seekTo`).
+1. **Seeking** — progress is display-only on both the widget (bar updates on play/pause/seek/
+   track change, it does not animate continuously) and in the app shell; tapping to seek is not
+   implemented yet (the transport calls can be extended with `seekTo`).
+   **Existing widgets** placed with the old 4×2 provider stay in their 4×2 cell after updating
+   until they are removed and added again (the new provider asks for a 4×1 cell).
 2. **Session selection** — the widget mirrors one session at a time (playing, else most recently
    changed). It does not show a picker when several players have active paused sessions.
 3. **Artwork URIs** to another app's private content provider may be unreadable without that
