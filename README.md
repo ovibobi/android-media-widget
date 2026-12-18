@@ -8,6 +8,20 @@ controls in the notification shade. Any app that publishes a media session works
 Tidal, Spotify, podcasts, browsers, etc. It shows the current track, artist, album art and playback
 progress, and its buttons send play/pause, previous and next to the active player.
 
+## Screenshots
+
+Real captures from the phone, mirroring whichever player is active (Tidal while playing on the
+left, YouTube Music while paused on the right):
+
+| Playing (Tidal) | Paused (YouTube Music) |
+| --- | --- |
+| ![Media Widget playing: "Mare Nero" by carbeau](docs/screenshots/widget-playing.png) | ![Media Widget paused: "Faded from the Winter" by Iron & Wine](docs/screenshots/widget-paused.png) |
+
+The one-row (4×1) widget shows full-bleed album artwork, title and artist, previous / play-pause /
+next buttons, a right-aligned `elapsed / duration` clock and a progress bar spanning the full
+content width underneath the text and the buttons. While a track plays, the clock and progress bar
+advance in place every second without redrawing the rest of the widget.
+
 ## What is in the project
 
 ```
@@ -33,6 +47,8 @@ app/src/main/res/
   layout/media_widget_loading.xml  Placeholder shown until the first full render
   drawable/widget_*.xml            Card/artwork/control/progress backgrounds
   drawable/ic_{play,pause,skip_previous,skip_next,music_note}.xml  Widget icons
+docs/
+  screenshots/widget-{playing,paused}.png  The README captures above
 ```
 
 ## How the media integration works
