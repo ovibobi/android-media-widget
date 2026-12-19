@@ -1,7 +1,7 @@
 # Media Widget — project report
 
 Last updated: 2026-12-18 (project started 2026-12-18)
-Workspace: `<workspace>` (git repository `ovibobi/media-widget`, branch `main`)
+Workspace: `<workspace>` (git repository `ovibobi/android-media-widget`, branch `main`)
 
 > This file started as the kickoff report when the workspace was empty. It has been refreshed to
 > describe the **current** project. For the chronological engineering log (every feature, fix and
@@ -147,7 +147,7 @@ docs/                            report, engineering log, mockups, README screen
 - **Widget-picker preview**: the picker now shows a static preview of the real 4×1 layout via
   `previewLayout` (API 31+) with a `previewImage` bitmap fallback for older launchers.
 - **No seeking**: progress is display-only on the widget and in the app shell.
-- **Git**: the repo was initialised and pushed to GitHub (`ovibobi/media-widget`, private, branch
+- **Git**: the repo was initialised and pushed to GitHub (`ovibobi/android-media-widget`, private, branch
   `main`) after the initial scaffold. Per the owner's standing rule, commits and pushes are only
   made with explicit approval.
 - **Sandbox note**: `android` CLI, Gradle and the emulator need escalated (full-access) sandbox

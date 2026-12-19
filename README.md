@@ -39,7 +39,7 @@ without redrawing the rest of the widget.
 ## Quick start
 
 - **Install a release APK (no build needed):** download `media-widget-<version>.apk` from the
-  [Releases page](https://github.com/ovibobi/media-widget/releases), verify its SHA-256, and follow
+  [Releases page](https://github.com/ovibobi/android-media-widget/releases), verify its SHA-256, and follow
   the step-by-step [direct-APK install guide](docs/install.md). Android's Play Protect blocks the
   APK until scanning is paused, and notification access needs the **Allow restricted settings**
   toggle for sideloaded apps; the guide covers both with 19 screenshots.

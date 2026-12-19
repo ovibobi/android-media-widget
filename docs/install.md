@@ -2,8 +2,8 @@
 
 You can install a release APK straight from the phone's browser or file manager instead of building
 from source. Download `media-widget-<version>.apk` from the
-[Releases page](https://github.com/ovibobi/media-widget/releases) (for example
-[`v1.0`](https://github.com/ovibobi/media-widget/releases/tag/v1.0)), then check its SHA-256 before
+[Releases page](https://github.com/ovibobi/android-media-widget/releases) (for example
+[`v1.0`](https://github.com/ovibobi/android-media-widget/releases/tag/v1.0)), then check its SHA-256 before
 installing: `Get-FileHash .\media-widget-v1.0.apk -Algorithm SHA256` (or
 `certutil -hashfile media-widget-v1.0.apk SHA256`) on Windows, `sha256sum media-widget-v1.0.apk`
 on Linux/macOS. The v1.0 APK's digest is

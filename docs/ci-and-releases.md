@@ -53,8 +53,8 @@ environment variables; no signing material is stored in the repository.
 
 ```sh
 sha256sum -c SHA256SUMS.txt
-gh attestation verify media-widget-<tag>.apk --repo ovibobi/media-widget \
-  --signer-workflow ovibobi/media-widget/.github/workflows/android-ci.yml
+gh attestation verify media-widget-<tag>.apk --repo ovibobi/android-media-widget \
+  --signer-workflow ovibobi/android-media-widget/.github/workflows/android-ci.yml
 ```
 
 > **Attestation plan requirement:** GitHub artifact attestations are available for public
