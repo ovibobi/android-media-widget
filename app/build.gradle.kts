@@ -23,12 +23,13 @@ val hasReleaseSigning = configuredReleaseSigning.size == releaseSigningEnv.size
 android {
   namespace = "com.mediawidget.app"
   compileSdk = 37
+  buildToolsVersion = "37.0.0"
   defaultConfig {
     applicationId = "com.mediawidget.app"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 2
+    versionName = "1.1"
   }
 
   signingConfigs {
@@ -66,11 +67,29 @@ android {
     resources {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+    jniLibs {
+      // Keep the prebuilt AndroidX libraries untouched so builds on machines with
+      // an NDK installed (such as F-Droid's buildserver) match builds without one.
+      keepDebugSymbols += "**/*.so"
+    }
   }
 }
 
 kotlin {
-  jvmToolchain(17)
+  compilerOptions {
+    // Compile with the JVM Gradle runs on (JDK 17+; F-Droid's buildserver has
+    // JDK 21) while keeping Java/bytecode compatibility at 17. This avoids
+    // requiring a separately provisioned JDK 17 toolchain.
+    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+  }
+}
+
+// Baseline-profile outputs are known to vary between build environments; skip them so
+// release APKs stay byte-reproducible across upstream CI and F-Droid's buildserver.
+tasks.whenTaskAdded {
+  if (name.contains("ArtProfile")) {
+    enabled = false
+  }
 }
 
 dependencies {

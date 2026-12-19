@@ -52,7 +52,7 @@ docs/
 | Compose BOM | 2026.03.01 |
 | compileSdk / targetSdk | 37 (`platforms/android-37.0`, `build-tools/37.0.0`) |
 | minSdk | 24 |
-| JDK | Android Studio bundled JBR 25 (`C:\Program Files\Android\Android Studio\jbr`), toolchain 17 for Kotlin |
+| JDK | 17 or newer to run Gradle (local: Android Studio bundled JBR 25; CI and F-Droid: JDK 21); Kotlin/Java target 17 |
 
 `local.properties` points at the local Android SDK and is ignored by git.
 
@@ -74,6 +74,12 @@ adb shell cmd notification allow_listener com.mediawidget.app/com.mediawidget.ap
 Note: AGP 9.0.1 was tested up to compile SDK 36.1, so it prints an advisory warning for
 compile SDK 37.0. The build succeeds; `android.suppressUnsupportedCompileSdk=37.0` in
 `gradle.properties` silences the warning as AGP documents.
+
+Release builds are set up for reproducible output across environments: build-tools 37.0.0 is
+pinned, the Kotlin compiler runs on the Gradle JVM with `jvmTarget = 17` (no separately
+provisioned JDK 17 toolchain), the prebuilt AndroidX native libraries are never stripped, and the
+non-deterministic baseline-profile (`ArtProfile`) tasks are disabled. GitHub Actions uses JDK 21 to
+match F-Droid's buildserver.
 
 ## Tests
 

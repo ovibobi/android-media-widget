@@ -1,0 +1,25 @@
+Media Widget puts a compact, one-row (4×1) media widget on your home screen.
+
+It mirrors whatever is currently playing on your phone — the same media
+session that powers the media controls in the notification shade. Any app
+that publishes a media session works, including YouTube Music, Spotify,
+Tidal, podcasts and browsers.
+
+The widget shows the current track, artist, album artwork and playback
+progress. Its buttons send play/pause, previous and next to the active
+player, and the progress bar and clock update in place while a track plays.
+The playing app's monochrome icon is shown as a small badge on the artwork.
+
+The app shell shows whether notification access is granted and displays a
+live "Now playing" card with the same controls. It also walks you through
+adding the widget to your home screen.
+
+Notification access: Android only lets an app read other players' media
+sessions when the user enables notification access. Media Widget uses this
+access only to show and control the active media session. It does not read
+notification contents, has no network permission, shows no ads and
+contains no tracking or analytics.
+
+The app shell follows the system light or dark theme.
+
+Media Widget is licensed under the GNU General Public License v3.0 or later.

@@ -3,7 +3,7 @@
 `.github/workflows/android-ci.yml` runs on pushes to `main`, pull requests to `main`, version
 tags `v*`, and manual dispatches:
 
-- **Build check** (`build` job, every trigger): runs `testDebugUnitTest assembleDebug` with JDK 17
+- **Build check** (`build` job, every trigger): runs `testDebugUnitTest assembleDebug` with JDK 21
   and Android SDK platform 37.0 / build-tools 37.0.0, and uploads the debug APK as the
   `media-widget-debug-apk` workflow artifact (kept for 14 days).
 - **Release** (`release` job, `v*` tags only, after the build check passes): builds the APK,

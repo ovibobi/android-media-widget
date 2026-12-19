@@ -1,0 +1,6 @@
+Initial F-Droid release.
+
+- One-row (4×1) home-screen widget: album art, title/artist, progress bar, elapsed clock, and previous/play-pause/next controls.
+- Mirrors the active media session via notification access, so it works with any player that publishes one.
+- App shell shows notification access status and a live Now playing card.
+- No ads, no tracking, and no network permission.
