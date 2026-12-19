@@ -28,8 +28,8 @@ android {
     applicationId = "com.mediawidget.app"
     minSdk = 24
     targetSdk = 37
-    versionCode = 2
-    versionName = "1.1"
+    versionCode = 3
+    versionName = "1.2"
   }
 
   signingConfigs {
@@ -61,6 +61,12 @@ android {
     aidl = false
     buildConfig = false
     shaders = false
+  }
+
+  dependenciesInfo {
+    // Don't embed Play's dependency-metadata signing block; F-Droid's scanner rejects it.
+    includeInApk = false
+    includeInBundle = false
   }
 
   packaging {

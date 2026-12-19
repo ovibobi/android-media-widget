@@ -1,0 +1,6 @@
+Media Widget 1.2 (first F-Droid release)
+
+- One-row 4x1 home-screen media widget with album art, track title and artist, previous / play-pause / next controls, elapsed clock, and a progress bar.
+- Mirrors the active media session through Android notification access, so it works with any player that publishes one.
+- No network permission, no ads, and no tracking.
+- F-Droid packaging compatibility fix: release APKs no longer embed Play's dependency-metadata signing block.
