@@ -10,17 +10,17 @@ progress, and its buttons send play/pause, previous and next to the active playe
 
 ## Table of contents
 
-- [Screenshots](#screenshots)
-- [Quick start](#quick-start)
-- [Documentation](#documentation)
-  - [Install the APK directly (sideload)](docs/install.md)
-  - [Architecture and media integration](docs/architecture.md)
-  - [Current behavior and known limitations](docs/behavior.md)
-  - [Development](docs/development.md)
-  - [CI and releases](docs/ci-and-releases.md)
-- [Other docs](#other-docs)
+- 📸 [Screenshots](#-screenshots)
+- 🚀 [Quick start](#-quick-start)
+- 📚 [Documentation](#-documentation)
+  - 📲 [Install the APK directly (sideload)](docs/install.md)
+  - 🏗️ [Architecture and media integration](docs/architecture.md)
+  - ⚙️ [Current behavior and known limitations](docs/behavior.md)
+  - 🛠️ [Development](docs/development.md)
+  - 🔄 [CI and releases](docs/ci-and-releases.md)
+- 📂 [Other docs](#-other-docs)
 
-## Screenshots
+## 📸 Screenshots
 
 Real captures from the phone (Tidal on a white album cover — playing on the left, paused on the
 right). The small monochrome glyph in the corner of the artwork is the playing app's own icon
@@ -36,36 +36,36 @@ the bottom-right corner, title and artist, previous / play-pause / next buttons,
 and the buttons. While a track plays, the clock and progress bar advance in place every second
 without redrawing the rest of the widget.
 
-## Quick start
+## 🚀 Quick start
 
-- **Install a release APK (no build needed):** download `media-widget-<version>.apk` from the
+- 📦 **Install a release APK (no build needed):** download `media-widget-<version>.apk` from the
   [Releases page](https://github.com/ovibobi/android-media-widget/releases), verify its SHA-256, and follow
   the step-by-step [direct-APK install guide](docs/install.md). Android's Play Protect blocks the
   APK until scanning is paused, and notification access needs the **Allow restricted settings**
   toggle for sideloaded apps; the guide covers both with 19 screenshots.
-- **Build from source:** see [Development](docs/development.md). With `JAVA_HOME` and
+- 🏗️ **Build from source:** see [Development](docs/development.md). With `JAVA_HOME` and
   `ANDROID_HOME` set, run `.\gradlew.bat assembleDebug`, install
   `app\build\outputs\apk\debug\app-debug.apk` with `adb install -r`, and grant notification access
   with
   `adb shell cmd notification allow_listener com.mediawidget.app/com.mediawidget.app.media.MediaNotificationListener`.
-- **Use the widget:** allow notification access from the app's setup card, then long-press an
+- 📱 **Use the widget:** allow notification access from the app's setup card, then long-press an
   empty area of the home screen, tap **Widgets**, find **Media Widget**, and drag it onto the home
   screen (or use the in-app **Add widget to home screen** button).
 
-## Documentation
+## 📚 Documentation
 
 | Document | What it covers |
 | --- | --- |
-| [Install the APK directly (sideload)](docs/install.md) | Downloading and verifying a release APK, the Google Play Protect workaround, enabling notification access (including the restricted setting), 19 step-by-step screenshots, and adding the widget to the home screen. |
-| [Architecture and media integration](docs/architecture.md) | How notification-listener access, session tracking, artwork and the playing-app badge, transport actions, and in-place partial widget updates work; why classic `RemoteViews` replaced Jetpack Glance on HyperOS. |
-| [Current behavior and known limitations](docs/behavior.md) | Widget and app-shell states, sizing and widget-picker preview, restart persistence, and the known limitations / next steps. |
-| [Development](docs/development.md) | Project structure and file layout, toolchain versions, Gradle build / install / test commands, and the test suites. |
-| [CI and releases](docs/ci-and-releases.md) | GitHub Actions workflow triggers, the build check and release jobs, release signing secrets, artifact attestation, and verifying a release. |
+| 📲 [Install the APK directly (sideload)](docs/install.md) | Downloading and verifying a release APK, the Google Play Protect workaround, enabling notification access (including the restricted setting), 19 step-by-step screenshots, and adding the widget to the home screen. |
+| 🏗️ [Architecture and media integration](docs/architecture.md) | How notification-listener access, session tracking, artwork and the playing-app badge, transport actions, and in-place partial widget updates work; why classic `RemoteViews` replaced Jetpack Glance on HyperOS. |
+| ⚙️ [Current behavior and known limitations](docs/behavior.md) | Widget and app-shell states, sizing and widget-picker preview, restart persistence, and the known limitations / next steps. |
+| 🛠️ [Development](docs/development.md) | Project structure and file layout, toolchain versions, Gradle build / install / test commands, and the test suites. |
+| 🔄 [CI and releases](docs/ci-and-releases.md) | GitHub Actions workflow triggers, the build check and release jobs, release signing secrets, artifact attestation, and verifying a release. |
 
-## Other docs
+## 📂 Other docs
 
-- [Engineering log](docs/media-integration-report.md) — detailed record of the media-integration
+- 📝 [Engineering log](docs/media-integration-report.md) — detailed record of the media-integration
   work, badge design iterations and verification captures.
-- [Project start report](docs/start-report.md) — initial design decisions and setup notes.
-- [Design mockups](docs/mockups/) — HTML explorations of the 4×1 widget layout, app-icon badge
+- 📋 [Project start report](docs/start-report.md) — initial design decisions and setup notes.
+- 🎨 [Design mockups](docs/mockups/) — HTML explorations of the 4×1 widget layout, app-icon badge
   treatments and icon concepts.
