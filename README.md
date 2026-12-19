@@ -19,6 +19,7 @@ progress, and its buttons send play/pause, previous and next to the active playe
   - 🛠️ [Development](docs/development.md)
   - 🔄 [CI and releases](docs/ci-and-releases.md)
 - 📂 [Other docs](#-other-docs)
+- 📄 [License](#-license)
 
 ## 📸 Screenshots
 
@@ -69,3 +70,13 @@ without redrawing the rest of the widget.
 - 📋 [Project start report](docs/start-report.md) — initial design decisions and setup notes.
 - 🎨 [Design mockups](docs/mockups/) — HTML explorations of the 4×1 widget layout, app-icon badge
   treatments and icon concepts.
+
+## 📄 License
+
+Media Widget is licensed under the **GNU General Public License v3.0 or later**
+(GPL-3.0-or-later). See [LICENSE](LICENSE) for the full license text. The source code is
+available at [ovibobi/android-media-widget](https://github.com/ovibobi/android-media-widget).
+
+Third-party components retain their own licenses: AndroidX, Kotlin, Material Icons and the
+AOSP-derived theme files are Apache-2.0, and JUnit (used only for tests) is EPL-1.0. See
+[NOTICE](NOTICE) for the Material Icons and AOSP/Material Theme Builder attributions.
