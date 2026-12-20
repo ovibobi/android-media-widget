@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.os.Bundle
+import com.mediawidget.app.appearance.AppearanceStore
 import com.mediawidget.app.media.MediaSessionRepository
 
 /**
@@ -38,5 +39,11 @@ class MediaWidgetReceiver : AppWidgetProvider() {
     super.onEnabled(context)
     MediaSessionRepository.ensureStarted(context)
     MediaWidgetRenderer.start(context)
+  }
+
+  override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+    super.onDeleted(context, appWidgetIds)
+    val store = AppearanceStore.get(context)
+    appWidgetIds.forEach { appWidgetId -> store.removeWidget(appWidgetId) }
   }
 }

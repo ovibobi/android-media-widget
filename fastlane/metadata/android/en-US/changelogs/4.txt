@@ -1,0 +1,7 @@
+Media Widget 1.3
+
+- Appearance screen: theme, intensity, custom background/opacity, custom text with contrast guard, preset/custom accent.
+- App default + per-widget looks: new widgets copy default; existing keep their look; long-press Edit or Use app default.
+- Home: real styled widget preview, Default summary, access row, Add-widget card.
+- Quick-add fix for Xiaomi/HyperOS (allow Home screen shortcuts; manual fallback).
+- Reliable repaint on system light/dark toggles.

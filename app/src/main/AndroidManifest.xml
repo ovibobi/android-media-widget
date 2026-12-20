@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!--
+        Lets launchers that gate the pin-widget flow on the launcher shortcut permission (notably
+        Xiaomi/HyperOS "Home screen shortcuts") grant/accept requestPinAppWidget().
+    -->
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
+
     <!-- Needed to resolve the launch activity of the player that owns the active media session. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Xiaomi/MIUI/HyperOS permission editor (Home screen shortcuts helper fallback). -->
+        <package android:name="com.miui.securitycenter" />
     </queries>
 
     <application
@@ -27,12 +35,25 @@
             </intent-filter>
         </activity>
 
+        <!-- Launcher add-widget configuration (android:configure) and long-press reconfigure. -->
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/appearance_config_title"
+            android:theme="@style/Theme.MediaWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".widget.MediaWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.appwidget.action.APPWIDGET_DELETED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -42,6 +63,11 @@
         <!-- Receives the widget buttons' PendingIntent broadcasts (previous / play-pause / next). -->
         <receiver
             android:name=".widget.MediaWidgetActionReceiver"
+            android:exported="false" />
+
+        <!-- Success callback for requestPinAppWidget(): seeds and renders the newly pinned widget. -->
+        <receiver
+            android:name=".widget.WidgetPinReceiver"
             android:exported="false" />
 
         <!--

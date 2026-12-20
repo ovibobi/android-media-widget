@@ -7,11 +7,12 @@
     access"; tapping opens the app.
   - Access granted, nothing playing → card "Nothing playing — Start a track in Spotify, YouTube
     Music, Tidal or any player".
-  - Active session → dark one-row (4×1) card: full-bleed square album art flush with the card's
-    left edge (rounded left corners matching the card's 24 dp radius, square right edge) with the
-    playing app's monochrome badge in the bottom-right corner, title + artist and the round
-    previous / play-pause / next buttons, a right-aligned `elapsed / duration` clock, and a
-    progress bar running across the full content width underneath the text and the buttons. The
+  - Active session → one-row (4×1) card in the selected appearance (default: dark System-themed
+    card, Soft intensity, Auto background/text, Violet accent): full-bleed square album art flush
+    with the card's left edge (rounded left corners matching the card's 24 dp radius, square right
+    edge) with the playing app's monochrome badge in the bottom-right corner, title + artist and
+    the round previous / play-pause / next buttons, a right-aligned `elapsed / duration` clock, and
+    a progress bar running across the full content width underneath the text and the buttons. The
     bar and clock advance every second while playing; everything is updated in place.
     The progress bar and clock row always stay visible; while a player has not reported a duration
     yet they show just the elapsed clock and an empty bar.
@@ -19,12 +20,64 @@
     `targetCellHeight` 1).
     In the launcher's widget picker it is shown with a static preview of this layout
     (`previewLayout`, API 31+, with sample "Song title / Artist name" content and the note badge)
-    and a `previewImage` bitmap fallback for older launchers.
-- **App shell**: shows notification-access state (with a button to open the system notification
-  access settings) and a live "Now playing" card with the same controls, plus the instructions and
-  pin button for adding the widget.
+    and a `previewImage` bitmap fallback for older launchers. Style examples are in the
+    [README widget styles](../README.md#-widget-styles) gallery.
+- **Appearance & per-widget looks**:
+  - **Appearance screen** (shared by the main app default and per-widget config; fixed/sticky
+    preview at the top with the options scrolling below):
+    - **Theme**: System / Light / Dark.
+    - **Color intensity**: Soft / Vivid (overall saturation, with more saturated Vivid presets).
+    - **Background**: Auto / Custom — Custom shows Hue (0–360°), Lightness (0–100%) and Opacity
+      (0–100%) sliders; only the widget card is affected and opacity lets the wallpaper show
+      through.
+    - **Text color**: Auto / Custom — Custom shows Hue/Lightness; a compact contrast warning
+      appears only below 4.5:1 with a **Use Auto text** action (no verbose "passes" banner).
+    - **Accent color**: eight round presets (each with Soft/Vivid variants) plus a **Custom** pill
+      with Hue/Lightness sliders; the play/pause circle is a solid accent circle with a
+      contrast-aware glyph, with no color wheel and no ring. A subtle note warns when a custom
+      accent is close to the card color.
+    - Custom sliders exist only while their section is set to Custom; switching back to Auto
+      remembers the custom values. Selector controls use rounded tracks with a bold selected pill;
+      the app bar has **Reset** in the main app.
+    - Screenshots: [Appearance (dark)](screenshots/app-appearance-dark.jpg),
+      [Appearance (light)](screenshots/app-appearance-light.jpg),
+      [per-widget config](screenshots/app-widget-config.jpg) and
+      [text contrast guard](screenshots/app-contrast-guard.jpg).
+  - **App default vs per-widget**: the main app's Appearance screen edits and saves the **app
+    default**. New widgets start from a copy of the current app default. Existing placed widgets
+    keep their own look and are not repainted or changed when the app default changes (on a
+    default change, widgets without an explicit entry are first given a copy of the previous
+    default so they keep their look). Each widget's appearance is stored per `appWidgetId`; a
+    widget without an entry falls back to the app default.
+  - **Per-widget edit**: the add-widget configuration (launcher widget picker or quick-add) and
+    the launcher long-press **Edit** action open the same Appearance screen with a compact
+    "Widget appearance" header. It starts pre-filled from the app default for a new widget, or
+    from the widget's own look when editing. **Use app default** copies the current default into
+    the draft/preview; **Done** saves that widget and repaints only it; **Cancel** discards the
+    draft (and cancels placement on add). Removing a widget deletes its stored per-widget entry.
+- **App shell**: the top bar is **Media Widget** and the screen shows a live preview of the real
+  styled 4×1 widget (same layout, tokens and placeholder states as the home-screen widget, driven
+  by the current media session and the current app default). Directly below it is the
+  **Appearance** button with a summary such as `Default: Dark · Soft · Violet`, followed by a
+  short default-vs-existing note, a compact **Notification access** row (Active + Manage, or Off +
+  Allow access when not granted) and a compact **Add widget** card with three steps and the
+  **Add widget to home screen** quick-add button.
+  Screenshots: [app home (dark)](screenshots/app-home-dark.jpg) and
+  [app home (light)](screenshots/app-home-light.jpg).
+  - **Quick-add on Xiaomi/HyperOS**: the button asks Android's launcher to pin the widget. HyperOS
+    gates this on the per-app **Home screen shortcuts** special permission (**App info → Other
+    permissions**). If the launcher does not open the pin prompt or silently ignores the request,
+    the app shows a fallback dialog with the manual launcher-picker steps and a **Permissions**
+    button that opens MIUI's permission editor (falling back to App info). The launcher widget
+    picker flow works regardless. Screenshot:
+    [quick-add fallback](screenshots/quick-add-fallback.jpg).
+- **System theme**: the app chrome and the Home widget preview follow the system light/dark theme
+  immediately. Widgets whose Theme is System repaint on device light/dark toggles on the first
+  toggle while the app process is alive; widgets explicitly set to Light or Dark stay fixed.
 - **Persistence/restarts**: the renderer starts in `Application.onCreate`; a fresh process
-  re-applies the current media session state to all bound widgets with a partial update.
+  re-applies the current media session state to each bound widget using its own appearance (or
+  the app default) with a partial update. The app default and per-widget appearance entries are
+  stored in `SharedPreferences`.
 
 ## Known limitations / next steps
 
@@ -41,6 +94,9 @@
    new cover bitmap a moment later). The widget updates in place at each step, so the new title
    may be visible for a frame or two with the previous cover until the player supplies the new
    bitmap, at which point the cover is replaced immediately.
-5. **Optional** — widget configuration activity, per-widget player preference, and upgrading AGP
-   once a release tested against compile SDK 37 is chosen by the official `android` CLI template
-   (template currently pins AGP 9.0.1 / Gradle 9.1.0).
+5. **Optional** — per-widget player preference, and upgrading AGP once a release tested against
+   compile SDK 37 is chosen by the official `android` CLI template (template currently pins AGP
+   9.0.1 / Gradle 9.1.0).
+6. **System theme after force-stop** — Android does not deliver configuration-change broadcasts to
+   manifest receivers, so System-themed widgets repaint via the running app process. If the
+   process was force-stopped, the next media event or app open repaints with the current theme.

@@ -2,13 +2,27 @@
     One-row (4×1) Media Widget layout. The layout is inflated once per widget instance; later
     changes are applied in place via partial RemoteViews updates (see MediaWidgetRenderer), so the
     views must keep stable ids.
+
+    All colored surfaces use white shapes behind ImageViews / drawables that the renderer tints
+    (color filter + image alpha) with the resolved widget palette. The play/pause circle is a single
+    solid oval (play_bg) with the glyph on top (play_icon) — no ring, halo or border.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_card_bg"
-    android:clipToOutline="true">
+    android:background="@drawable/widget_card_clip"
+    android:clipToOutline="true"
+    android:outlineProvider="background">
+
+    <!-- Dynamic card background (color + opacity), first child behind everything else. -->
+    <ImageView
+        android:id="@+id/card_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_card_shape" />
 
     <!-- Active player content -->
     <LinearLayout
@@ -22,8 +36,16 @@
             android:id="@+id/art_box"
             android:layout_width="90dp"
             android:layout_height="match_parent"
-            android:background="@drawable/widget_art_bg"
+            android:background="@drawable/widget_art_shape"
             android:clipToOutline="true">
+
+            <ImageView
+                android:id="@+id/art_bg"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_art_shape" />
 
             <ImageView
                 android:id="@+id/album_art"
@@ -96,34 +118,76 @@
                         android:textSize="11.5sp" />
                 </LinearLayout>
 
-                <ImageView
+                <FrameLayout
                     android:id="@+id/btn_previous"
                     android:layout_width="30dp"
                     android:layout_height="30dp"
-                    android:background="@drawable/widget_control_bg"
-                    android:contentDescription="@string/widget_previous"
-                    android:padding="7dp"
-                    android:src="@drawable/ic_skip_previous" />
+                    android:contentDescription="@string/widget_previous">
 
-                <ImageView
+                    <ImageView
+                        android:id="@+id/prev_bg"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/widget_control_prev_shape" />
+
+                    <ImageView
+                        android:id="@+id/prev_icon"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_skip_previous" />
+                </FrameLayout>
+
+                <FrameLayout
                     android:id="@+id/btn_play_pause"
                     android:layout_width="34dp"
                     android:layout_height="34dp"
                     android:layout_marginStart="6dp"
-                    android:background="@drawable/widget_control_primary_bg"
-                    android:contentDescription="@string/widget_play"
-                    android:padding="8dp"
-                    android:src="@drawable/ic_play" />
+                    android:contentDescription="@string/widget_play">
 
-                <ImageView
+                    <ImageView
+                        android:id="@+id/play_bg"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/widget_control_primary_shape" />
+
+                    <ImageView
+                        android:id="@+id/play_icon"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_play" />
+                </FrameLayout>
+
+                <FrameLayout
                     android:id="@+id/btn_next"
                     android:layout_width="30dp"
                     android:layout_height="30dp"
                     android:layout_marginStart="6dp"
-                    android:background="@drawable/widget_control_bg"
-                    android:contentDescription="@string/widget_next"
-                    android:padding="7dp"
-                    android:src="@drawable/ic_skip_next" />
+                    android:contentDescription="@string/widget_next">
+
+                    <ImageView
+                        android:id="@+id/next_bg"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/widget_control_next_shape" />
+
+                    <ImageView
+                        android:id="@+id/next_icon"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_skip_next" />
+                </FrameLayout>
             </LinearLayout>
 
             <LinearLayout
@@ -151,6 +215,7 @@
                     android:textSize="10sp" />
             </LinearLayout>
 
+            <!-- API 31+: tinted ProgressBar. API 24-30: progress_img bitmap fallback (same size). -->
             <ProgressBar
                 android:id="@+id/progress_bar"
                 style="@android:style/Widget.ProgressBar.Horizontal"
@@ -159,7 +224,16 @@
                 android:layout_marginTop="3dp"
                 android:max="1000"
                 android:progress="0"
-                android:progressDrawable="@drawable/widget_progress_drawable" />
+                android:progressDrawable="@drawable/widget_progress_shape" />
+
+            <ImageView
+                android:id="@+id/progress_img"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:layout_marginTop="3dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 
@@ -175,7 +249,16 @@
         <FrameLayout
             android:layout_width="90dp"
             android:layout_height="match_parent"
-            android:background="@drawable/widget_art_bg">
+            android:background="@drawable/widget_art_shape"
+            android:clipToOutline="true">
+
+            <ImageView
+                android:id="@+id/placeholder_art_bg"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_art_shape" />
 
             <ImageView
                 android:id="@+id/placeholder_icon"

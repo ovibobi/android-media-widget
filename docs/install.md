@@ -35,9 +35,10 @@ Ultra running Android 17 / HyperOS 4.0.3; labels and menu paths vary by Android 
 7. **Install the APK again** from Files → **Install** on the **Install this app?** prompt. When the
    check passes, the installer shows *Passed security tests — No risks detected* (Media Widget,
    Version 1.0) with an **Open** button.
-8. **Open Media Widget.** The app opens on its setup screen with an **Open notification access
-   settings** button.
-9. **Open notification access settings.** Tap **Open notification access settings**; Android
+8. **Open Media Widget.** The app opens on its home screen: the real widget preview shows the
+   placeholder state, and the compact **Notification access** row shows *Off* with an **Allow
+   access** button.
+9. **Open notification access settings.** Tap **Allow access**; Android
    Settings opens the **Notification read, reply and control** list (Android 17's name for
    notification access; older versions call it **Notification access** or **Device & app
    notifications**). Tap **Media Widget** under **Not allowed**.
@@ -55,9 +56,10 @@ Ultra running Android 17 / HyperOS 4.0.3; labels and menu paths vary by Android 
     aware of the possible risks, and assume all possible consequences voluntarily**, wait for the
     **OK** countdown to finish, and tap **OK**. Plain Android shows a standard *Allow notification
     access?* confirmation instead.
-12. **Confirm the app is connected.** Back in Media Widget the setup card is replaced by **Now
-    playing** (the current track from the phone) with **Manage access**, followed by the **Add the
-    widget to your home screen** steps.
+12. **Confirm the app is connected.** Back in Media Widget the **Notification access** row shows
+    *Active* with **Manage**, the Home screen preview shows the current track in the real styled
+    widget, and the **Appearance** button and **Add the widget to your home screen** card are
+    below.
 13. **Re-enable Play Protect.** Go back to Play Store → **Play Protect** → settings and turn **Scan
     apps with Play Protect** back on. You can also revoke **Install unknown apps** for the file
     manager under **Settings → Apps → Special app access → Install unknown apps** (or the
@@ -75,7 +77,7 @@ Ultra running Android 17 / HyperOS 4.0.3; labels and menu paths vary by Android 
 | Step 6 — Pause app scanning confirmation | ![Pause app scanning instead dialog](install/08-pause-app-scanning.png) |
 | Step 6 — App scanning paused | ![Play Protect settings with app scanning paused](install/09-scan-paused.png) |
 | Step 7 — Installer verification passed | ![Passed security tests, Media Widget 1.0, Open](install/10-installed.png) |
-| Step 8 — Media Widget setup screen | ![Media Widget setup screen with Open notification access settings](install/11-app.png) |
+| Step 8 — Media Widget home before access | ![Media Widget home screen with placeholder widget preview and Notification access Off / Allow access](install/11-app.png) |
 | Step 9 — Settings: Notification read, reply and control list | ![Android Settings notification access list with Media Widget not allowed](install/12-notification-access-settings.png) |
 | Step 10 — Allow notification access is controlled by restricted setting | ![Media Widget notification access page showing Controlled by restricted setting](install/13-restricted-setting-warning.png) |
 | Step 10 — Allow restricted settings in App info | ![Media Widget App info with Allow restricted settings off under Advanced settings](install/14-allow-restricted-settings.png) |
@@ -83,9 +85,20 @@ Ultra running Android 17 / HyperOS 4.0.3; labels and menu paths vary by Android 
 | Step 11 — HyperOS Danger warning | ![Danger warning for Read and control notifications with acknowledgment checkbox and OK countdown](install/16-hyperos-danger-warning.png) |
 | Step 11 — Tick the acknowledgment and tap OK | ![Danger warning with the acknowledgment checked and OK enabled](install/17-hyperos-danger-confirmed.png) |
 | Step 11 — Notification access granted | ![Media Widget notification access page with Allow notification access and all categories on](install/18-notification-access-granted.png) |
-| Step 12 — App after access is granted | ![Media Widget showing Now playing and Add the widget to your home screen](install/19-app-after-access.png) |
+| Step 12 — App after access is granted | ![Media Widget home showing live real widget preview, Appearance button with Default summary, Notification access Active and Add the widget card](install/19-app-after-access.png) |
 
-To use the widget: allow notification access from the app's setup card (or via
+To use the widget: allow notification access from the app's **Notification access** row (or via
 `adb shell cmd notification allow_listener ...`), then long-press an empty area of the home
 screen, tap **Widgets**, find **Media Widget**, and drag it onto the home screen (or use the
-in-app **Add widget to home screen** button).
+in-app **Add widget to home screen** button). On Xiaomi/HyperOS the quick-add button may require
+allowing **Home screen shortcuts** for Media Widget under **App info → Other permissions**; if
+the pin dialog cannot open, the app shows the manual widget-picker steps and a **Permissions**
+button that opens the permission screen. After adding a widget, use the **Appearance** button in
+the app to choose its default theme, colors and accent; existing widgets keep their own look and
+can be edited from the launcher's long-press **Edit** menu.
+
+## Adding and styling the widget
+
+| Quick-add fallback on Xiaomi/HyperOS | Appearance & per-widget settings |
+| --- | --- |
+| ![Quick-add fallback dialog with manual launcher-picker steps and a Permissions button](screenshots/quick-add-fallback.jpg) | ![Appearance screen with theme, intensity, background, text and accent options](screenshots/app-appearance-light.jpg) |

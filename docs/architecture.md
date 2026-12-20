@@ -50,6 +50,8 @@
    - the clock row and progress bar are always part of the layout while a session is shown: if a
      player briefly omits the duration while skipping (empty bar + elapsed clock only), nothing is
      hidden, so the vertically centred row never jumps up and down.
+   - appearance changes repaint only palette properties (card fill/opacity, text/control/accent/
+     progress colors, placeholder tile) in place, using each widget's own resolved palette.
 
 ## Why classic RemoteViews + partial updates (HyperOS blink fix)
 
@@ -65,3 +67,70 @@ changes with **partial RemoteViews updates** (`RemoteViews.reapply` onto the exi
 hierarchy). On HyperOS this updates text, icons, artwork, clock and progress in place: no blank
 frames, no re-inflation, no elements moving — both while playing (bar + clock advancing every
 second) and when pressing play/pause, next or previous. Jetpack Glance is no longer a dependency.
+
+## Appearance, per-widget settings and the home preview
+
+- **Model and palette**: `appearance/WidgetAppearance.kt` holds theme (System/Light/Dark),
+  intensity (Soft/Vivid), background mode + hue/lightness/opacity, text mode + hue/lightness, and
+  accent preset (0–7) or custom hue/lightness, with defaults System / Soft / Auto / Auto / Violet.
+  `appearance/AppearancePalette.kt` is a pure-Kotlin engine (no Android graphics calls) that
+  resolves an immutable `WidgetPalette` for an appearance + `systemDark`: card fill with opacity,
+  effective background for auto text/contrast, title/secondary/control-track colors, accent and
+  contrast-aware on-accent glyph color, placeholder tile, and contrast levels/notes. All palette
+  rules are JVM-tested.
+- **Storage and inheritance**: `AppearancePrefsCodec` / `AppearanceStore` persist the **app
+  default** under the existing `appearance_*` keys in `widget_appearance` SharedPreferences
+  (legacy global values migrate directly as the default) and explicit **per-widget entries** under
+  `widget_<appWidgetId>_appearance_*`. `AppearanceState` provides fallback
+  (`widgets[id] ?: appDefault`), copy-on-add, delete-on-remove and `appearanceSummary` (for
+  example `Dark · Soft · Violet`). When the app default changes, any placed widget without an entry is seeded with
+  a copy of the previous default, so existing widgets keep their look and are never repainted by
+  default edits; new widgets inherit the new default.
+  `AppearancePalette.resolveForWidget(state, id, systemDark)` is the single per-widget resolution
+  path.
+- **Per-widget flow**: `WidgetConfigActivity` (`android:configure` + `widgetFeatures="reconfigurable"`)
+  opens for add (pre-filled from the app default) and long-press Edit
+  (pre-filled from the widget's own entry/fallback). **Use app default** copies the current
+  default into the draft; **Done** writes `writeWidget(id, draft)` and fully renders only that
+  widget; **Cancel** returns `RESULT_CANCELED` (discarding the draft / cancelling placement).
+  `MediaWidgetReceiver.onDeleted` removes the widget's stored entry.
+- **RemoteViews application**: `RemoteViewsPalette` tints white shape/vector resources on the
+  widget with opaque `setColorFilter` colors plus `setImageAlpha` (SRC_ATOP needs an opaque filter;
+  alpha is applied separately) and sets text/progress colors. `widget_card_clip` gives the root a
+  symmetric 24 dp transparent clip outline so full-bleed artwork is clipped to the rounded-left
+  corners while the card color/opacity still comes from `card_bg`. The prev/next/play circles use
+  distinct drawable resources (`widget_control_prev_shape`, `widget_control_primary_shape`,
+  `widget_control_next_shape`) because HyperOS's widget renderer shares tint state between
+  ImageViews using the same `src`. The play button remains one solid accent circle with an
+  auto-ink glyph and no ring.
+- **Per-widget rendering and theme repaint**: full renders, partial media-state updates, the
+  progress ticker and explicit appearance updates resolve each widget's palette from its own id
+  (API < 31 progress bitmaps are built per widget).
+  `MediaWidgetApplication.onConfigurationChanged(newConfig)` supplies the authoritative night-mode
+  value; a runtime `ACTION_CONFIGURATION_CHANGED`
+  receiver (registered exported) is kept as a fallback. `MediaWidgetRenderer.onConfigurationChanged`
+  coalesces triggers with a generation counter and applies the palette at 80 ms plus a confirmation
+  pass at +500 ms, using the explicit override or re-reading the settled configuration — covering
+  stale `uiMode` reads and launchers dropping a single partial update. The Compose app chrome and
+  Home preview use `isSystemInDarkTheme()`, so they follow light/dark immediately.
+- **Home shell and Appearance UI**: `ui/widget/MediaWidgetCard.kt` renders the real 4×1 widget in
+  Compose with matching metrics/tokens (24 dp rounded card, 90 dp rounded-left art, badge,
+  30/34 dp controls, clock, 4 dp progress, placeholder state) and is shared by the Home screen
+  live preview (interactive media controls) and the Appearance screen's sticky preview.
+  `MediaWidgetHomeScreen` shows the live widget preview, the Appearance button with summary,
+  compact notification-access row and Add-widget card. `ui/appearance/AppearanceScreen.kt` is
+  shared by the main app default (auto-saved, Reset) and per-widget config (Use app default,
+  Done/Cancel): sticky preview, compact Theme + inline Color intensity, Background, Text color
+  (compact contrast warning + Use Auto text below 4.5:1), Accent swatches + Custom pill, hidden
+  custom sliders with remembered values, and the reference segmented-selector style.
+  Screenshots of the Home preview, Appearance and per-widget config are in the
+  [README widget styles and screenshots](../README.md#-widget-styles) gallery.
+- **Pin-widget quick-add**: `widget/WidgetPin.kt` calls `AppWidgetManager.requestPinAppWidget`
+  with a non-null success-callback `PendingIntent` and manifest `WidgetPinReceiver` (seeds a new
+  widget with an app-default copy and renders it). It polls bound widget ids plus activity
+  lifecycle/window focus for 1.2 s to distinguish a silent add from an opened pin/config UI from a
+  silent refusal. Refusals open an in-app fallback dialog with manual picker steps and a
+  `Permissions` button that deep-links to MIUI's permission editor
+  (`miui.intent.action.APP_PERM_EDITOR`) before falling back to App info. The manifest declares
+  `com.android.launcher.permission.INSTALL_SHORTCUT` for launchers that gate pinning on the
+  per-app "Home screen shortcuts" special permission (Xiaomi/HyperOS).

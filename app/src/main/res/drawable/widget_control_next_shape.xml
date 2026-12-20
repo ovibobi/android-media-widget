@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- White oval for the next-track button (tinted at render time); separate drawable resource from
+     prev/play to avoid shared color-filter state on HyperOS launchers. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="#FFFFFFFF" />
+</shape>

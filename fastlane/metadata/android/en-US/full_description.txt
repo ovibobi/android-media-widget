@@ -10,9 +10,16 @@ progress. Its buttons send play/pause, previous and next to the active
 player, and the progress bar and clock update in place while a track plays.
 The playing app's monochrome icon is shown as a small badge on the artwork.
 
-The app shell shows whether notification access is granted and displays a
-live "Now playing" card with the same controls. It also walks you through
-adding the widget to your home screen.
+The app shell shows whether notification access is granted, displays a live
+preview of the real styled widget with the current default appearance, and
+walks you through adding the widget to your home screen.
+
+Appearance options let you pick a System, Light or Dark theme; Soft or Vivid
+color intensity; an automatic or custom background with opacity; automatic or
+custom text color with a contrast guard; and one of eight accent presets or a
+custom accent. Settings in the app's Appearance screen are saved as the
+default for new widgets. Existing widgets keep their own look and can be edited
+from the launcher's long-press Edit menu or reset to the app default.
 
 Notification access: Android only lets an app read other players' media
 sessions when the user enables notification access. Media Widget uses this
