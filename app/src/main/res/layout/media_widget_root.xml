@@ -11,7 +11,9 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/transparent">
+    android:background="@drawable/widget_card_clip"
+    android:clipToOutline="true"
+    android:outlineProvider="background">
 
     <!-- Dynamic card background (color + opacity), first child behind everything else. -->
     <ImageView

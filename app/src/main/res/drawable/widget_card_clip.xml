@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Transparent 24 dp rounded outline for the widget root: the root clips all children (including
+     the full-bleed album art and placeholder tile) to the card's rounded corners, like the
+     original widget did. The visible card fill (color + opacity) is drawn by card_bg above this,
+     so a transparent fill preserves custom background opacity. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="24dp" />
+    <solid android:color="#00000000" />
+</shape>

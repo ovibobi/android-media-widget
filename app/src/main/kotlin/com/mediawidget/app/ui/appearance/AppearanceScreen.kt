@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -36,9 +37,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -640,27 +638,57 @@ private fun <T> SegmentedOptions(
   modifier: Modifier = Modifier.fillMaxWidth(),
   compact: Boolean = false,
 ) {
-  SingleChoiceSegmentedButtonRow(modifier = modifier) {
-    options.forEachIndexed { index, (value, label) ->
-      SegmentedButton(
-        selected = value == selected,
-        onClick = { onSelect(value) },
-        shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-        modifier = Modifier.weight(1f),
-        colors = SegmentedButtonDefaults.colors(
-          activeContainerColor = MaterialTheme.colorScheme.primary,
-          activeContentColor = MaterialTheme.colorScheme.onPrimary,
-          inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-          inactiveContentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-        icon = {},
+  // Original design segmented switch: rounded surfaceVariant track with a padded selected pill in
+  // the surface color (dark pill + light label in dark mode, light pill + dark label in light
+  // mode) and muted unselected labels. Compact variant matches the design's smaller intensity row.
+  val trackShape = RoundedCornerShape(if (compact) 10.dp else 12.dp)
+  val pillShape = RoundedCornerShape(if (compact) 8.dp else 9.dp)
+  val trackPadding = if (compact) 2.dp else 3.dp
+  val itemGap = if (compact) 2.dp else 3.dp
+  Row(
+    modifier = modifier
+      .clip(trackShape)
+      .background(MaterialTheme.colorScheme.surfaceVariant)
+      .selectableGroup()
+      .padding(trackPadding),
+    horizontalArrangement = Arrangement.spacedBy(itemGap),
+  ) {
+    options.forEach { (value, label) ->
+      val isSelected = value == selected
+      Box(
+        modifier = Modifier
+          .weight(1f)
+          .clip(pillShape)
+          .background(
+            if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+          )
+          .selectable(
+            selected = isSelected,
+            onClick = { onSelect(value) },
+            role = Role.RadioButton,
+          )
+          .semantics { contentDescription = label }
+          .padding(
+            horizontal = if (compact) 8.dp else 6.dp,
+            vertical = if (compact) 6.dp else 8.dp,
+          ),
+        contentAlignment = Alignment.Center,
       ) {
         Text(
           text = label,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
-          style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+          style = if (compact) {
+            MaterialTheme.typography.bodySmall
+          } else {
+            MaterialTheme.typography.bodyMedium
+          },
+          fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+          color = if (isSelected) {
+            MaterialTheme.colorScheme.onSurface
+          } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+          },
         )
       }
     }
