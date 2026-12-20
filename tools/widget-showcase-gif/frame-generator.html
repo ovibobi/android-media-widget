@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Media Widget — animated styles showcase (frame generator)</title>
+<meta name="viewport" content="width=900">
+<!--
+  Self-contained synthetic frame generator for the Media Widget style-showcase GIF.
+  No network resources: all CSS, SVG artwork and the palette engine are inline.
+  These are renders based on the accepted widget appearance mockup, not phone captures.
+
+  The palette math (resolvePalette) and widget markup follow the accepted
+  "hybrid" widget-appearance design mockup (project design artifact
+  accepted-widget-appearance/mockup-hybrid.html, not tracked in this repo):
+  soft/vivid saturation levels, auto/custom background with opacity, auto/custom text,
+  8 accent presets + custom accent, white-or-ink auto glyph, 12% skip circles, 16% track.
+
+  Geometry mirrors the README hero captures (docs/screenshots/style-*.png, 840x206):
+  24dp-equivalent 48px rounded corners, 201px full-bleed artwork tile with playing-app
+  badge, title/artist, prev/play/next controls, clock, progress bar.
+
+  URL parameters (handy for static hero / OG / social renders):
+      ?variant=transparent|stage   widget strip only (default) or stage panel
+      ?style=1..8                  settled frame for that style (1 = Dark · Violet)
+      ?t=<ms>                      any moment on the 14.4 s loop
+      ?clip=external               square outer corners for 2x frame capture (used by capture.mjs)
+
+  Driven by capture.mjs over the Chrome DevTools Protocol:
+      window.renderAt(ms)   -> paints the deterministic frame for time `ms`
+      window.__meta         -> timeline + resolved palette metadata
+  See tools/widget-showcase-gif/README.md for the full workflow.
+-->
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  body {
+    font-family: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+    font-kerning: normal;
+  }
+  #root { position: relative; }
+
+  /* ---------- stage (variant=stage) ---------- */
+  .stage { position: relative; overflow: hidden; }
+  .stage-bg { position: absolute; inset: 0; }
+  .stage::after {
+    content: ""; position: absolute; inset: 0; border-radius: 44px; pointer-events: none;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.07);
+  }
+
+  /* ---------- rounded viewport that clips the sliding widgets ---------- */
+  .viewport {
+    position: absolute; width: 840px; height: 206px; overflow: hidden;
+  }
+  .viewport.v-stage {
+    border-radius: 48px;
+    box-shadow:
+      0 22px 46px rgba(0,0,0,.58),
+      0 6px 14px rgba(0,0,0,.38),
+      0 0 0 1px rgba(255,255,255,.07);
+  }
+  .viewport.v-transparent { border-radius: 48px; }
+  .rim { position: absolute; inset: 0; border-radius: 48px; pointer-events: none; z-index: 5;
+         box-shadow: inset 0 0 0 1px var(--rim, rgba(255,255,255,.06)); }
+
+  /* When capturing frames, the outer rounded corners are masked analytically in
+     assemble.py (one constant alpha mask for every frame, supersampled). The page
+     is rendered square at the outer edge so Edge's own anti-aliasing cannot make
+     corner pixels flip between opaque and transparent from frame to frame (which a
+     delta-encoded GIF cannot express with 1-bit transparency). Opening the HTML
+     normally in a browser keeps the rounded outer corners for preview. */
+  html.external-clip .viewport.v-transparent { border-radius: 0; }
+  html.external-clip .stage { border-radius: 0 !important; }
+
+  /* ---------- widget (fixed 840 x 206 CSS px, rendered at 2x) ---------- */
+  .widget {
+    position: absolute; top: 0; left: 0; width: 840px; height: 206px; overflow: hidden;
+    text-align: left; will-change: transform;
+  }
+  .w-card { position: absolute; inset: 0; }
+  .w-wall { position: absolute; inset: 0; }
+  .w-art { position: absolute; left: 0; top: 0; width: 201px; height: 206px; overflow: hidden; }
+  .w-art-inner { position: absolute; inset: 0; transform-origin: 50% 50%; will-change: transform; }
+  .w-art-inner > svg.cover { display: block; width: 201px; height: 206px; }
+  .w-badge {
+    position: absolute; right: 11px; bottom: 11px; width: 44px; height: 44px; border-radius: 50%;
+    background: rgba(10, 10, 16, .60);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.20), 0 2px 6px rgba(0,0,0,.22);
+    display: flex; align-items: center; justify-content: center; color: #FFFFFF;
+  }
+  .w-badge svg { display: block; width: 22px; height: 22px; }
+
+  .w-main { position: absolute; left: 201px; top: 0; right: 0; bottom: 0; padding: 0 32px 0 25px; }
+  .w-top { display: flex; align-items: center; gap: 14px; height: 75px; margin-top: 40px; }
+  .w-text { flex: 1 1 auto; min-width: 0; }
+  .w-title {
+    font-size: 40px; font-weight: 700; line-height: 1.12; letter-spacing: -0.012em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .w-artist {
+    font-size: 28px; font-weight: 400; line-height: 1.16; margin-top: 2px;
+    letter-spacing: -0.002em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .w-controls { display: flex; align-items: center; gap: 21px; flex: 0 0 auto; }
+  .w-btn { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; flex: 0 0 auto; }
+  .w-btn svg { display: block; }
+  .w-prev, .w-next { width: 54px; height: 54px; }
+  .w-prev svg, .w-next svg { width: 33px; height: 33px; }
+  .w-play { width: 75px; height: 75px; }
+  .w-play svg { width: 39px; height: 39px; }
+  .w-clock {
+    margin-top: 8px; text-align: right; font-size: 23px; line-height: 26px;
+    font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.002em;
+  }
+  .w-progress { margin-top: 9px; height: 8px; border-radius: 4px; overflow: hidden; }
+  .w-fill { height: 100%; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================================================================== *
+   * Timeline
+   * ================================================================== */
+  const FPS = 25;
+  const FRAME_MS = 1000 / FPS;       // 40 ms
+  const HOLD_MS = 1400;              // each style holds 1.4 s
+  const TRANS_MS = 400;              // 0.4 s slide transition
+  const SLOT_MS = HOLD_MS + TRANS_MS;// 1.8 s per style
+  const WIDGET_W = 840;
+  const WIDGET_H = 206;
+  const RADIUS = 48;                 // 24dp-equivalent corner radius at hero scale
+
+  const VARIANTS = {
+    transparent: { width: 840, height: 206, padX: 0, padY: 0 },
+    stage:       { width: 900, height: 260, padX: 30, padY: 27 }
+  };
+
+  const params = new URLSearchParams(location.search);
+  const variant = VARIANTS[params.get('variant')] ? params.get('variant') : 'transparent';
+  const V = VARIANTS[variant];
+  if (params.get('clip') === 'external') document.documentElement.classList.add('external-clip');
+
+  /* ================================================================== *
+   * Palette engine — ported from accepted-widget-appearance/mockup-hybrid.html
+   * ================================================================== */
+  const SAT_LEVELS = {
+    soft:  { bg: 0.36, text: 0.45, accent: 0.85 },
+    vivid: { bg: 0.60, text: 0.70, accent: 0.96 }
+  };
+  const AUTO_TEXT_LUMINANCE_THRESHOLD = 0.19;
+  const NON_TEXT_THRESHOLD = 3.0;
+  const PRESET_COUNT = 8;
+  const CUSTOM_ACCENT = PRESET_COUNT;
+
+  const PRESETS = [
+    { name: 'Violet', hex: '#7C5CFF', vivid: '#684BFB' },
+    { name: 'Blue',   hex: '#3B82F6', vivid: '#0F71F0' },
+    { name: 'Teal',   hex: '#0D9488', vivid: '#009985' },
+    { name: 'Green',  hex: '#16A34A', vivid: '#079D34' },
+    { name: 'Amber',  hex: '#CC7A00', vivid: '#D06A00' },
+    { name: 'Coral',  hex: '#E5533D', vivid: '#F2482F' },
+    { name: 'Pink',   hex: '#D946A8', vivid: '#E83A9B' },
+    { name: 'Slate',  hex: '#64748B', vivid: '#4F6FE8' }
+  ];
+  const DARK_CARD = [20, 20, 27];
+  const LIGHT_CARD = [244, 244, 248];
+  const AUTO_LIGHT_TEXT = [245, 245, 250];
+  const AUTO_DARK_TEXT = [22, 22, 29];
+  const INK = [20, 20, 27];
+  const WHITE = [255, 255, 255];
+
+  const DEFAULT_STATE = {
+    intensity: 'soft', theme: 'dark', bgMode: 'auto', bgHue: 248, bgL: 14, bgOpacity: 100,
+    textMode: 'auto', textHue: 220, textL: 92, accentPreset: 0, accentHue: 252, accentL: 68
+  };
+
+  function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+  function hslToRgb(h, s, l) {
+    h = ((h % 360) + 360) % 360; s = clamp(s, 0, 1); l = clamp(l, 0, 1);
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const hp = h / 60;
+    const x = c * (1 - Math.abs((hp % 2) - 1));
+    let r1 = 0, g1 = 0, b1 = 0;
+    if (hp < 1) { r1 = c; g1 = x; }
+    else if (hp < 2) { r1 = x; g1 = c; }
+    else if (hp < 3) { g1 = c; b1 = x; }
+    else if (hp < 4) { g1 = x; b1 = c; }
+    else if (hp < 5) { r1 = x; b1 = c; }
+    else { r1 = c; b1 = x; }
+    const m = l - c / 2;
+    return [Math.round((r1 + m) * 255), Math.round((g1 + m) * 255), Math.round((b1 + m) * 255)];
+  }
+  function hexToRgb(hex) {
+    const h = String(hex).replace('#', '');
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  function rgbStr(rgb) { return 'rgb(' + Math.round(rgb[0]) + ', ' + Math.round(rgb[1]) + ', ' + Math.round(rgb[2]) + ')'; }
+  function rgbaStr(rgb, alpha) {
+    return 'rgba(' + Math.round(rgb[0]) + ', ' + Math.round(rgb[1]) + ', ' + Math.round(rgb[2]) + ', ' +
+      Number(alpha.toFixed(4)) + ')';
+  }
+  function linearChannel(v) { const c = v / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  function luminance(rgb) { return 0.2126 * linearChannel(rgb[0]) + 0.7152 * linearChannel(rgb[1]) + 0.0722 * linearChannel(rgb[2]); }
+  function contrast(a, b) { const la = luminance(a), lb = luminance(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); }
+  function mix(a, b, t) { return [a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t, a[2] * (1 - t) + b[2] * t]; }
+  function composite(fg, alpha, bg) { return mix(bg, fg, clamp(alpha, 0, 1)); }
+
+  function resolvePalette(state) {
+    const theme = state.theme === 'light' ? 'light' : 'dark';
+    const baseCard = theme === 'dark' ? DARK_CARD : LIGHT_CARD;
+    const intensity = state.intensity === 'vivid' ? 'vivid' : 'soft';
+    const sat = SAT_LEVELS[intensity];
+    let rawBg, bgAlpha;
+    if (state.bgMode === 'custom') {
+      rawBg = hslToRgb(state.bgHue, sat.bg, state.bgL / 100);
+      bgAlpha = clamp(state.bgOpacity / 100, 0, 1);
+    } else {
+      rawBg = baseCard; bgAlpha = 1;
+    }
+    const effectiveBg = composite(rawBg, bgAlpha, baseCard);
+    const effLum = luminance(effectiveBg);
+    const autoIsLight = effLum < AUTO_TEXT_LUMINANCE_THRESHOLD;
+    const autoPrimary = autoIsLight ? AUTO_LIGHT_TEXT : AUTO_DARK_TEXT;
+    const textRgb = state.textMode === 'custom' ? hslToRgb(state.textHue, sat.text, state.textL / 100) : autoPrimary;
+    const secondary = mix(textRgb, effectiveBg, 0.22);
+    let accentRgb, accentName;
+    if (state.accentPreset >= 0 && state.accentPreset < PRESET_COUNT) {
+      const p = PRESETS[state.accentPreset];
+      accentRgb = hexToRgb(intensity === 'vivid' ? p.vivid : p.hex);
+      accentName = p.name;
+    } else {
+      accentRgb = hslToRgb(state.accentHue, sat.accent, state.accentL / 100);
+      accentName = 'Custom';
+    }
+    const onAccentRgb = contrast(accentRgb, WHITE) >= NON_TEXT_THRESHOLD ? WHITE : INK;
+    return {
+      intensity, saturation: sat, themeResolved: theme, baseCard, rawBg, bgAlpha, effectiveBg,
+      autoIsLight, textRgb, secondary, accentRgb, accentName, onAccentRgb,
+      textContrast: contrast(textRgb, effectiveBg),
+      accentContrast: contrast(accentRgb, effectiveBg),
+      glyphMode: onAccentRgb === WHITE ? 'white' : 'ink'
+    };
+  }
+
+  /* ================================================================== *
+   * Icons (Material paths used by the accepted mockup)
+   * ================================================================== */
+  const ICONS = {
+    note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>',
+    next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>'
+  };
+
+  /* ================================================================== *
+   * Original abstract cover art (inline SVG, no copyrighted album art)
+   * ================================================================== */
+  const ART = {
+    midnightBloom: `
+<svg class="cover" viewBox="0 0 201 206" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="a1-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#150C3A"/><stop offset="0.5" stop-color="#3A1C7A"/><stop offset="1" stop-color="#8A2FA8"/>
+    </linearGradient>
+    <radialGradient id="a1-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFD9A0" stop-opacity="0.95"/><stop offset="0.42" stop-color="#FF8A70" stop-opacity="0.75"/><stop offset="1" stop-color="#FF5E7A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="a1-sun" cx="0.4" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#FFF0CC"/><stop offset="0.6" stop-color="#FFC078"/><stop offset="1" stop-color="#FF7E6B"/>
+    </radialGradient>
+    <linearGradient id="a1-h1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3B1B78"/><stop offset="1" stop-color="#1A0D3E"/>
+    </linearGradient>
+  </defs>
+  <rect width="201" height="206" fill="url(#a1-bg)"/>
+  <circle cx="132" cy="104" r="86" fill="url(#a1-glow)"/>
+  <g fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1">
+    <circle cx="132" cy="104" r="50"/><circle cx="132" cy="104" r="62"/>
+  </g>
+  <circle cx="132" cy="104" r="34" fill="url(#a1-sun)"/>
+  <path d="M0 130 C 34 112, 64 142, 104 128 S 168 112, 201 132 V206 H0 Z" fill="url(#a1-h1)" opacity="0.92"/>
+  <path d="M0 156 C 42 138, 92 172, 132 152 S 184 146, 201 158 V206 H0 Z" fill="#140A30"/>
+  <g fill="#FFFFFF">
+    <circle cx="26" cy="28" r="1.2" opacity="0.75"/><circle cx="58" cy="18" r="0.9" opacity="0.55"/>
+    <circle cx="92" cy="38" r="1" opacity="0.55"/><circle cx="162" cy="22" r="1.2" opacity="0.7"/>
+    <circle cx="182" cy="56" r="0.9" opacity="0.55"/><circle cx="40" cy="62" r="0.8" opacity="0.5"/>
+    <circle cx="16" cy="92" r="1" opacity="0.45"/><circle cx="70" cy="76" r="0.8" opacity="0.45"/>
+  </g>
+</svg>`,
+
+    goldenHour: `
+<svg class="cover" viewBox="0 0 201 206" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="a2-bg" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#FFC48A"/><stop offset="0.48" stop-color="#FF7A63"/><stop offset="1" stop-color="#C63E6E"/>
+    </linearGradient>
+    <radialGradient id="a2-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFF3D6" stop-opacity="0.9"/><stop offset="0.5" stop-color="#FFD7A0" stop-opacity="0.45"/><stop offset="1" stop-color="#FFB07A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="a2-sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF7E4"/><stop offset="1" stop-color="#FFD9A0"/>
+    </linearGradient>
+    <linearGradient id="a2-sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9C2F5C"/><stop offset="1" stop-color="#5E1A45"/>
+    </linearGradient>
+  </defs>
+  <rect width="201" height="206" fill="url(#a2-bg)"/>
+  <circle cx="118" cy="112" r="92" fill="url(#a2-glow)"/>
+  <circle cx="118" cy="112" r="46" fill="url(#a2-sun)"/>
+  <g fill="none" stroke="#FFE9C8" stroke-opacity="0.42" stroke-width="2">
+    <circle cx="118" cy="112" r="62"/><circle cx="118" cy="112" r="78"/>
+  </g>
+  <rect x="0" y="140" width="201" height="66" fill="url(#a2-sea)" opacity="0.9"/>
+  <g stroke="#FFD9A0" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round">
+    <line x1="70" y1="154" x2="168" y2="154"/><line x1="88" y1="168" x2="150" y2="168"/>
+    <line x1="60" y1="182" x2="132" y2="182"/><line x1="104" y1="194" x2="144" y2="194"/>
+  </g>
+</svg>`,
+
+    saltStars: `
+<svg class="cover" viewBox="0 0 201 206" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="a3-bg" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#041C2B"/><stop offset="0.55" stop-color="#0A4A54"/><stop offset="1" stop-color="#0E8A80"/>
+    </linearGradient>
+    <radialGradient id="a3-moon" cx="0.38" cy="0.34" r="0.72">
+      <stop offset="0" stop-color="#EAFFF8"/><stop offset="0.55" stop-color="#7FE7D0"/><stop offset="1" stop-color="#2BB8A6"/>
+    </radialGradient>
+    <radialGradient id="a3-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7FE7D0" stop-opacity="0.55"/><stop offset="1" stop-color="#7FE7D0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="201" height="206" fill="url(#a3-bg)"/>
+  <circle cx="128" cy="88" r="78" fill="url(#a3-glow)"/>
+  <circle cx="128" cy="88" r="38" fill="url(#a3-moon)"/>
+  <circle cx="146" cy="76" r="30" fill="#083E4A" opacity="0.94"/>
+  <g fill="#E8FFF8">
+    <circle cx="28" cy="30" r="1.2" opacity="0.8"/><circle cx="62" cy="22" r="0.9" opacity="0.6"/>
+    <circle cx="96" cy="40" r="1" opacity="0.55"/><circle cx="170" cy="30" r="1.2" opacity="0.75"/>
+    <circle cx="50" cy="66" r="0.8" opacity="0.5"/><circle cx="84" cy="94" r="1" opacity="0.5"/>
+    <circle cx="24" cy="108" r="0.9" opacity="0.45"/><circle cx="182" cy="108" r="1" opacity="0.55"/>
+  </g>
+  <g fill="none" stroke-linecap="round">
+    <path d="M-4 132 C 28 120, 56 144, 92 132 S 160 118, 205 134" stroke="#8FF0DC" stroke-opacity="0.55" stroke-width="2.2"/>
+    <path d="M-4 152 C 34 138, 68 164, 104 150 S 170 140, 205 154" stroke="#8FF0DC" stroke-opacity="0.38" stroke-width="2.2"/>
+    <path d="M-4 172 C 30 160, 72 182, 110 170 S 174 160, 205 174" stroke="#8FF0DC" stroke-opacity="0.24" stroke-width="2.2"/>
+    <path d="M-4 190 C 40 180, 80 198, 120 188 S 180 180, 205 192" stroke="#8FF0DC" stroke-opacity="0.14" stroke-width="2.2"/>
+  </g>
+</svg>`,
+
+    neonReverie: `
+<svg class="cover" viewBox="0 0 201 206" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="a4-bg" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#140B3A"/><stop offset="0.5" stop-color="#2E1B86"/><stop offset="1" stop-color="#6A2BD8"/>
+    </linearGradient>
+    <linearGradient id="a4-sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD36E"/><stop offset="0.5" stop-color="#FF8A4C"/><stop offset="1" stop-color="#F2482F"/>
+    </linearGradient>
+    <radialGradient id="a4-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FF8A55" stop-opacity="0.65"/><stop offset="1" stop-color="#FF8A55" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="a4-floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#190C44"/><stop offset="1" stop-color="#0C0626"/>
+    </linearGradient>
+  </defs>
+  <rect width="201" height="206" fill="url(#a4-bg)"/>
+  <g stroke="#8B7BFF" stroke-opacity="0.35" stroke-width="1.4" fill="none">
+    <path d="M0 40 C 46 22, 96 58, 140 38 S 186 26, 201 36"/>
+    <path d="M0 60 C 44 44, 90 78, 138 60 S 184 48, 201 58"/>
+  </g>
+  <circle cx="124" cy="108" r="92" fill="url(#a4-glow)"/>
+  <circle cx="124" cy="108" r="48" fill="url(#a4-sun)"/>
+  <g fill="#2A1878">
+    <rect x="68" y="112" width="112" height="6" rx="3"/>
+    <rect x="68" y="124" width="112" height="8" rx="4"/>
+    <rect x="68" y="138" width="112" height="10" rx="5"/>
+  </g>
+  <rect x="0" y="152" width="201" height="54" fill="url(#a4-floor)"/>
+  <g stroke="#FF9A6B" stroke-opacity="0.42" stroke-width="1.4">
+    <line x1="0" y1="158" x2="201" y2="158"/>
+    <line x1="0" y1="170" x2="201" y2="170"/>
+    <line x1="0" y1="184" x2="201" y2="184"/>
+    <line x1="30" y1="152" x2="10" y2="206"/><line x1="76" y1="152" x2="66" y2="206"/>
+    <line x1="124" y1="152" x2="134" y2="206"/><line x1="170" y1="152" x2="190" y2="206"/>
+  </g>
+</svg>`,
+
+    seaGlass: `
+<svg class="cover" viewBox="0 0 201 206" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="a5-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#EEF4FC"/><stop offset="0.5" stop-color="#C9DDF2"/><stop offset="1" stop-color="#9EC4EA"/>
+    </linearGradient>
+    <linearGradient id="a5-g1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.88"/><stop offset="1" stop-color="#BFE3F5" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="a5-g2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7FB3EC" stop-opacity="0.82"/><stop offset="1" stop-color="#3B82F6" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="a5-g3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8FD9D2" stop-opacity="0.88"/><stop offset="1" stop-color="#2BB8A6" stop-opacity="0.5"/>
+    </linearGradient>
+  </defs>
+  <rect width="201" height="206" fill="url(#a5-bg)"/>
+  <g stroke="#5B93D8" stroke-opacity="0.28" stroke-width="2" fill="none" stroke-linecap="round">
+    <path d="M-6 56 C 34 40, 70 68, 110 54 S 174 42, 207 56"/>
+    <path d="M-6 166 C 30 152, 72 178, 112 164 S 176 154, 207 168"/>
+  </g>
+  <circle cx="70" cy="78" r="44" fill="url(#a5-g1)"/>
+  <circle cx="134" cy="122" r="54" fill="url(#a5-g2)"/>
+  <circle cx="70" cy="78" r="34" fill="none" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="1.5"/>
+  <circle cx="150" cy="52" r="18" fill="url(#a5-g3)"/>
+  <circle cx="42" cy="152" r="24" fill="url(#a5-g1)"/>
+  <circle cx="170" cy="170" r="16" fill="url(#a5-g3)"/>
+  <circle cx="100" cy="36" r="9" fill="#FFFFFF" fill-opacity="0.72"/>
+  <g fill="#FFFFFF" fill-opacity="0.68">
+    <circle cx="54" cy="64" r="3"/><circle cx="84" cy="92" r="2.2"/><circle cx="118" cy="104" r="3.4"/><circle cx="148" cy="140" r="2.6"/>
+  </g>
+</svg>`,
+
+    velvetStatic: `
+<svg class="cover" viewBox="0 0 201 206" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="a6-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#210B33"/><stop offset="0.5" stop-color="#5E2470"/><stop offset="1" stop-color="#B44A86"/>
+    </linearGradient>
+    <radialGradient id="a6-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFD0A8" stop-opacity="0.95"/><stop offset="0.4" stop-color="#FF9C80" stop-opacity="0.6"/><stop offset="1" stop-color="#FF7E8E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="a6-orb" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE3BD"/><stop offset="1" stop-color="#FF9E7A"/>
+    </linearGradient>
+  </defs>
+  <rect width="201" height="206" fill="url(#a6-bg)"/>
+  <g fill="none" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.2">
+    <path d="M-10 44 C 50 20, 110 70, 170 46 S 200 38, 215 48"/>
+    <path d="M-10 66 C 50 42, 110 92, 170 68 S 200 60, 215 70"/>
+  </g>
+  <circle cx="118" cy="122" r="88" fill="url(#a6-glow)"/>
+  <circle cx="118" cy="122" r="34" fill="url(#a6-orb)"/>
+  <g fill="none" stroke="#FFE0C2" stroke-opacity="0.38" stroke-width="1.6">
+    <circle cx="118" cy="122" r="48"/><circle cx="118" cy="122" r="62"/>
+  </g>
+  <path d="M0 172 C 38 154, 78 182, 118 166 S 178 158, 201 172 V206 H0 Z" fill="#1C0A2C" opacity="0.86"/>
+  <g fill="#FFFFFF" fill-opacity="0.55">
+    <circle cx="30" cy="28" r="1"/><circle cx="82" cy="22" r="0.8"/><circle cx="160" cy="30" r="1.1"/><circle cx="48" cy="98" r="0.8"/>
+  </g>
+</svg>`,
+
+    sundayStatic: `
+<svg class="cover" viewBox="0 0 201 206" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="a7-bg" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#FFEDCB"/><stop offset="0.5" stop-color="#F5B867"/><stop offset="1" stop-color="#D98A3E"/>
+    </linearGradient>
+    <linearGradient id="a7-ray" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF8E8" stop-opacity="0.62"/><stop offset="1" stop-color="#FFF8E8" stop-opacity="0.06"/>
+    </linearGradient>
+    <radialGradient id="a7-sun" cx="0.4" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#FFFDF4"/><stop offset="0.65" stop-color="#FFE3AE"/><stop offset="1" stop-color="#FFC57A"/>
+    </radialGradient>
+  </defs>
+  <rect width="201" height="206" fill="url(#a7-bg)"/>
+  <g fill="url(#a7-ray)" transform="translate(100 150)">
+    <path d="M0 0 L-150 -160 L-78 -160 Z"/>
+    <path d="M0 0 L-36 -170 L26 -170 Z"/>
+    <path d="M0 0 L82 -165 L142 -165 Z"/>
+    <path d="M0 0 L190 -104 L202 -48 Z"/>
+    <path d="M0 0 L-202 -62 L-190 -112 Z"/>
+  </g>
+  <circle cx="100" cy="104" r="46" fill="url(#a7-sun)"/>
+  <g fill="none" stroke="#FFF7E4" stroke-opacity="0.5" stroke-width="2">
+    <circle cx="100" cy="104" r="58"/><circle cx="100" cy="104" r="72"/>
+  </g>
+  <path d="M0 158 C 42 142, 82 168, 122 154 S 178 148, 201 160 V206 H0 Z" fill="#B5651D" opacity="0.78"/>
+  <path d="M0 178 C 46 166, 90 188, 134 176 S 182 172, 201 182 V206 H0 Z" fill="#8F4A14" opacity="0.7"/>
+</svg>`,
+
+    afterglow: `
+<svg class="cover" viewBox="0 0 201 206" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="a8-bg" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#1C0A2C"/><stop offset="0.52" stop-color="#561B66"/><stop offset="1" stop-color="#C93E9D"/>
+    </linearGradient>
+    <radialGradient id="a8-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FF9AD8" stop-opacity="0.9"/><stop offset="0.5" stop-color="#FF6FC7" stop-opacity="0.45"/><stop offset="1" stop-color="#FF6FC7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="a8-orb" cx="0.38" cy="0.34" r="0.75">
+      <stop offset="0" stop-color="#FFE6F5"/><stop offset="0.55" stop-color="#FF9AD8"/><stop offset="1" stop-color="#F055B5"/>
+    </radialGradient>
+  </defs>
+  <rect width="201" height="206" fill="url(#a8-bg)"/>
+  <circle cx="128" cy="92" r="90" fill="url(#a8-glow)"/>
+  <g fill="none" stroke="#FFD1EC" stroke-opacity="0.3" stroke-width="1.5">
+    <circle cx="128" cy="92" r="52"/><circle cx="128" cy="92" r="68"/><circle cx="128" cy="92" r="86"/>
+  </g>
+  <circle cx="128" cy="92" r="38" fill="url(#a8-orb)"/>
+  <path d="M0 148 C 40 130, 72 160, 112 146 S 172 136, 201 150 V206 H0 Z" fill="#1F0A2E" opacity="0.92"/>
+  <path d="M0 172 C 44 156, 88 184, 128 170 S 182 164, 201 176 V206 H0 Z" fill="#140620"/>
+  <g fill="#FFFFFF" fill-opacity="0.6">
+    <circle cx="32" cy="30" r="1.1"/><circle cx="74" cy="20" r="0.9"/><circle cx="176" cy="34" r="1.1"/><circle cx="52" cy="58" r="0.8"/>
+  </g>
+</svg>`
+  };
+
+  /* ================================================================== *
+   * Curated style sequence (8 tasteful combinations, alternating polarity)
+   * ================================================================== */
+  const STYLES = [
+    {
+      id: 'dark-violet', label: 'Dark · Violet', playing: true,
+      state: { theme: 'dark', intensity: 'soft', accentPreset: 0 },
+      track: { title: 'Midnight Bloom', artist: 'Ari Solis', duration: 226, elapsed0: 82 },
+      art: ART.midnightBloom
+    },
+    {
+      id: 'light-coral', label: 'Light · Coral', playing: false,
+      state: { theme: 'light', intensity: 'soft', accentPreset: 5 },
+      track: { title: 'Golden Hour', artist: 'Mira Vale', duration: 132, elapsed0: 31 },
+      art: ART.goldenHour
+    },
+    {
+      id: 'dark-teal', label: 'Dark · Teal', playing: true,
+      state: { theme: 'dark', intensity: 'soft', accentPreset: 2 },
+      track: { title: 'Salt & Stars', artist: 'Koi Harbour', duration: 251, elapsed0: 123 },
+      art: ART.saltStars
+    },
+    {
+      id: 'vivid-indigo', label: 'Vivid · Custom Indigo + Coral', playing: true,
+      state: { theme: 'dark', intensity: 'vivid', bgMode: 'custom', bgHue: 250, bgL: 17, bgOpacity: 100, accentPreset: 5 },
+      track: { title: 'Neon Reverie', artist: 'Juno Park', duration: 156, elapsed0: 51 },
+      art: ART.neonReverie
+    },
+    {
+      id: 'pastel-blue', label: 'Soft Pastel · Blue', playing: false,
+      state: { theme: 'light', intensity: 'soft', bgMode: 'custom', bgHue: 212, bgL: 88, bgOpacity: 100,
+               accentPreset: CUSTOM_ACCENT, accentHue: 220, accentL: 56 },
+      track: { title: 'Sea Glass', artist: 'Lila North', duration: 112, elapsed0: 30 },
+      art: ART.seaGlass
+    },
+    {
+      id: 'plum-opacity', label: 'Dark · Custom Plum (58% opacity)', playing: true,
+      state: { theme: 'dark', intensity: 'soft', bgMode: 'custom', bgHue: 280, bgL: 32, bgOpacity: 58,
+               accentPreset: CUSTOM_ACCENT, accentHue: 28, accentL: 66 },
+      track: { title: 'Velvet Static', artist: 'Cinder Club', duration: 232, elapsed0: 97 },
+      art: ART.velvetStatic,
+      wallpaper: 'radial-gradient(360px 260px at 12% 14%, rgba(124,116,255,.62), transparent 70%),' +
+                 'radial-gradient(440px 300px at 82% 92%, rgba(255,150,120,.62), transparent 70%),' +
+                 'radial-gradient(340px 240px at 94% 6%, rgba(236,90,176,.55), transparent 70%),' +
+                 'linear-gradient(135deg, #151A46 0%, #35246F 36%, #7A3A82 70%, #C66E7C 100%)'
+    },
+    {
+      id: 'light-amber', label: 'Light · Warm Amber', playing: false,
+      state: { theme: 'light', intensity: 'soft', bgMode: 'custom', bgHue: 38, bgL: 90, bgOpacity: 100, accentPreset: 4 },
+      track: { title: 'Sunday Static', artist: 'Wren', duration: 108, elapsed0: 19 },
+      art: ART.sundayStatic
+    },
+    {
+      id: 'dark-pink', label: 'Dark · Pink', playing: true,
+      state: { theme: 'dark', intensity: 'soft', accentPreset: 6 },
+      track: { title: 'Afterglow', artist: 'Sable June', duration: 171, elapsed0: 56 },
+      art: ART.afterglow
+    }
+  ];
+
+  // Resolve each style once (deterministic).
+  STYLES.forEach(function (st) {
+    const s = Object.assign({}, DEFAULT_STATE, st.state);
+    st.resolvedState = s;
+    st.palette = resolvePalette(s);
+  });
+
+  /* ================================================================== *
+   * Widget rendering
+   * ================================================================== */
+  function esc(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function fmtClock(totalSec) {
+    const s = Math.max(0, Math.floor(totalSec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  function widgetState(styleIndex, localMs) {
+    const st = STYLES[styleIndex];
+    const tr = st.track;
+    const pal = st.palette;
+    const L = clamp(localMs, 0, HOLD_MS);
+    const p0 = tr.elapsed0 / tr.duration;
+    let progress, elapsed;
+    if (st.playing) {
+      const secs = L / 1000;
+      progress = clamp(p0 + secs / tr.duration, 0, 1);
+      elapsed = tr.elapsed0 + Math.floor(secs + 1e-6);
+    } else {
+      progress = p0;
+      elapsed = tr.elapsed0;
+    }
+    // Gentle two-beat "breathing" pulse on the play button while paused (starts/ends at 1).
+    const pulse = !st.playing ? 1 + 0.035 * Math.sin(2 * Math.PI * 2 * (L / HOLD_MS)) : 1;
+    return { style: st, styleIndex: styleIndex, pal: pal, progress: progress, elapsed: elapsed,
+             duration: tr.duration, pulse: pulse, playing: st.playing, artPhase: L / HOLD_MS };
+  }
+
+  function widgetHtml(view) {
+    const st = view.style;
+    const pal = view.pal;
+    const tr = st.track;
+    const s = st.resolvedState;
+    const semi = pal.bgAlpha < 0.999;
+    const underlay = (semi && variant === 'transparent' && st.wallpaper)
+      ? '<div class="w-wall" style="background:' + st.wallpaper + ';"></div>' : '';
+
+    const rim = pal.themeResolved === 'light' ? 'rgba(15,23,42,.085)' : 'rgba(255,255,255,.065)';
+
+    // Subtle Ken Burns drift on the cover art during the hold (alternating zoom in / out
+    // per style, cosine-eased). The scale range 1.025..1.085 never reveals the art edge.
+    const e = 0.5 - 0.5 * Math.cos(Math.PI * clamp(view.artPhase, 0, 1));
+    const zoomIn = (view.styleIndex % 2 === 0);
+    const artScale = zoomIn ? 1.025 + 0.06 * e : 1.085 - 0.06 * e;
+
+    let html = '';
+    html += '<div class="widget" style="--rim:' + rim + ';">';
+    html +=   underlay;
+    html +=   '<div class="w-card" style="background:' + rgbaStr(pal.rawBg, pal.bgAlpha) + ';"></div>';
+    html +=   '<div class="w-art" style="background:' + rgbStr(mix(pal.rawBg, pal.accentRgb, 0.35)) + ';">';
+    html +=     '<div class="w-art-inner" style="transform:scale(' + artScale.toFixed(4) + ');">' + st.art + '</div>';
+    html +=     '<span class="w-badge">' + ICONS.note + '</span>';
+    html +=   '</div>';
+    html +=   '<div class="w-main">';
+    html +=     '<div class="w-top">';
+    html +=       '<div class="w-text">';
+    html +=         '<div class="w-title" style="color:' + rgbStr(pal.textRgb) + ';">' + esc(tr.title) + '</div>';
+    html +=         '<div class="w-artist" style="color:' + rgbStr(pal.secondary) + ';">' + esc(tr.artist) + '</div>';
+    html +=       '</div>';
+    html +=       '<div class="w-controls">';
+    html +=         '<span class="w-btn w-prev" style="background:' + rgbaStr(pal.textRgb, 0.12) + ';color:' + rgbStr(pal.textRgb) + ';">' + ICONS.prev + '</span>';
+    html +=         '<span class="w-btn w-play" style="background:' + rgbStr(pal.accentRgb) + ';color:' + rgbStr(pal.onAccentRgb) + ';transform:scale(' + view.pulse.toFixed(4) + ');">' + (view.playing ? ICONS.pause : ICONS.play) + '</span>';
+    html +=         '<span class="w-btn w-next" style="background:' + rgbaStr(pal.textRgb, 0.12) + ';color:' + rgbStr(pal.textRgb) + ';">' + ICONS.next + '</span>';
+    html +=       '</div>';
+    html +=     '</div>';
+    html +=     '<div class="w-clock" style="color:' + rgbStr(pal.secondary) + ';">' + fmtClock(view.elapsed) + ' / ' + fmtClock(view.duration) + '</div>';
+    html +=     '<div class="w-progress" style="background:' + rgbaStr(pal.textRgb, 0.16) + ';"><div class="w-fill" style="width:' + (view.progress * 100).toFixed(3) + '%;background:' + rgbStr(pal.accentRgb) + ';"></div></div>';
+    html +=   '</div>';
+    html += '</div>';
+    return html;
+  }
+
+  function easeInOutCubic(t) {
+    t = clamp(t, 0, 1);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  /* ================================================================== *
+   * Page scaffold
+   * ================================================================== */
+  const root = document.getElementById('root');
+  let stageEl, viewportEl, rimEl;
+
+  function buildScaffold() {
+    root.style.width = V.width + 'px';
+    root.style.height = V.height + 'px';
+    let html = '';
+    if (variant === 'stage') {
+      const stageRadius = params.get('clip') === 'external' ? 0 : 44;
+      html += '<div class="stage" style="width:' + V.width + 'px;height:' + V.height + 'px;border-radius:' + stageRadius + 'px;background:' +
+        'radial-gradient(430px 250px at 10% 8%, rgba(88,78,190,.34), transparent 70%),' +
+        'radial-gradient(520px 300px at 92% 98%, rgba(176,70,140,.26), transparent 72%),' +
+        'radial-gradient(380px 230px at 86% 4%, rgba(42,110,184,.22), transparent 72%),' +
+        'linear-gradient(150deg, #0B0D18 0%, #121629 48%, #0A0C15 100%);">';
+      html += '<div class="viewport v-stage" style="left:' + V.padX + 'px;top:' + V.padY + 'px;">';
+    } else {
+      html += '<div class="viewport v-transparent" style="left:0;top:0;">';
+    }
+    html += '<div class="rim"></div>';
+    html += '</div>';
+    if (variant === 'stage') html += '</div>';
+    root.innerHTML = html;
+    stageEl = root.querySelector('.stage');
+    viewportEl = root.querySelector('.viewport');
+    rimEl = root.querySelector('.rim');
+  }
+
+  function setRim(theme) {
+    rimEl.style.setProperty('--rim', theme === 'light' ? 'rgba(15,23,42,.085)' : 'rgba(255,255,255,.065)');
+  }
+
+  /* ================================================================== *
+   * Deterministic frame renderer
+   * ================================================================== */
+  function renderAt(ms) {
+    const total = STYLES.length * SLOT_MS;
+    let t = ((ms % total) + total) % total;
+    const idx = Math.floor(t / SLOT_MS);
+    const local = t - idx * SLOT_MS;
+    const slots = viewportEl.querySelectorAll('.widget');
+    for (let i = 0; i < slots.length; i++) slots[i].remove();
+
+    if (local < HOLD_MS) {
+      const view = widgetState(idx, local);
+      viewportEl.insertAdjacentHTML('beforeend', widgetHtml(view));
+      setRim(view.pal.themeResolved);
+    } else {
+      const s = easeInOutCubic((local - HOLD_MS) / TRANS_MS);
+      const from = idx;
+      const to = (idx + 1) % STYLES.length;
+      const oldView = widgetState(from, HOLD_MS);
+      const newView = widgetState(to, 0);
+      const oldHtml = widgetHtml(oldView).replace('<div class="widget"', '<div class="widget" data-role="old"');
+      const newHtml = widgetHtml(newView).replace('<div class="widget"', '<div class="widget" data-role="new"');
+      viewportEl.insertAdjacentHTML('beforeend', oldHtml);
+      viewportEl.insertAdjacentHTML('beforeend', newHtml);
+      const oldEl = viewportEl.querySelector('[data-role="old"]');
+      const newEl = viewportEl.querySelector('[data-role="new"]');
+      oldEl.style.transform = 'translateX(' + (-s * WIDGET_W).toFixed(3) + 'px)';
+      newEl.style.transform = 'translateX(' + ((1 - s) * WIDGET_W).toFixed(3) + 'px)';
+      setRim(s < 0.5 ? oldView.pal.themeResolved : newView.pal.themeResolved);
+    }
+    return true;
+  }
+
+  /* ================================================================== *
+   * Metadata for capture.mjs / assemble.py / validation report
+   * ================================================================== */
+  const frameCount = Math.round(STYLES.length * SLOT_MS / FRAME_MS);
+  window.__meta = {
+    variant: variant,
+    width: V.width,
+    height: V.height,
+    renderScale: 2,
+    fps: FPS,
+    frameMs: FRAME_MS,
+    holdMs: HOLD_MS,
+    transMs: TRANS_MS,
+    slotMs: SLOT_MS,
+    totalMs: STYLES.length * SLOT_MS,
+    frameCount: frameCount,
+    radius: RADIUS,
+    outerRadius: variant === 'stage' ? 44 : RADIUS,
+    widget: { width: WIDGET_W, height: WIDGET_H, artWidth: 201 },
+    styles: STYLES.map(function (st) {
+      const p = st.palette;
+      const rgbHex = function (rgb) {
+        return '#' + rgb.map(function (v) { const s = Math.round(clamp(v, 0, 255)).toString(16).toUpperCase(); return s.length < 2 ? '0' + s : s; }).join('');
+      };
+      return {
+        id: st.id, label: st.label, playing: st.playing,
+        state: st.resolvedState,
+        track: { title: st.track.title, artist: st.track.artist, durationSec: st.track.duration, startElapsedSec: st.track.elapsed0 },
+        palette: {
+          theme: p.themeResolved, intensity: p.intensity,
+          rawBg: rgbHex(p.rawBg), bgOpacityPct: Math.round(p.bgAlpha * 100),
+          effectiveBg: rgbHex(p.effectiveBg),
+          text: rgbHex(p.textRgb), secondary: rgbHex(p.secondary),
+          accentName: p.accentName, accent: rgbHex(p.accentRgb),
+          glyphMode: p.glyphMode, onAccent: rgbHex(p.onAccentRgb),
+          textContrast: Number(p.textContrast.toFixed(2)),
+          accentContrast: Number(p.accentContrast.toFixed(2))
+        }
+      };
+    })
+  };
+
+  // Debug helpers for layout checks (used by capture.mjs --inspect)
+  window.__inspect = function () {
+    const out = [];
+    STYLES.forEach(function (st, i) {
+      renderAt(i * SLOT_MS + 200);
+      const w = viewportEl.querySelector('.widget');
+      const rect = function (sel) {
+        const el = w.querySelector(sel);
+        if (!el) return null;
+        const r = el.getBoundingClientRect(); const vr = viewportEl.getBoundingClientRect();
+        return { x: +(r.left - vr.left).toFixed(1), y: +(r.top - vr.top).toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1) };
+      };
+      const titleEl = w.querySelector('.w-title');
+      const artistEl = w.querySelector('.w-artist');
+      out.push({
+        id: st.id, label: st.label,
+        title: { text: titleEl.textContent, clientWidth: titleEl.clientWidth, scrollWidth: titleEl.scrollWidth, rect: rect('.w-title') },
+        artist: { text: artistEl.textContent, clientWidth: artistEl.clientWidth, scrollWidth: artistEl.scrollWidth, rect: rect('.w-artist') },
+        controls: rect('.w-controls'), play: rect('.w-play'), prev: rect('.w-prev'), next: rect('.w-next'),
+        clock: rect('.w-clock'), progress: rect('.w-progress'), fill: rect('.w-fill'), art: rect('.w-art'), badge: rect('.w-badge')
+      });
+    });
+    renderAt(0);
+    return out;
+  };
+
+  // Static render convenience: ?style=1..8 renders the settled start of that style's
+  // hold; ?t=<ms> renders an arbitrary moment. Used for static README/OG/social frames.
+  let initialMs = 0;
+  if (params.has('style')) {
+    const k = clamp((parseInt(params.get('style'), 10) || 1) - 1, 0, STYLES.length - 1);
+    initialMs = k * SLOT_MS;
+  } else if (params.has('t')) {
+    initialMs = parseFloat(params.get('t')) || 0;
+  }
+
+  buildScaffold();
+  window.renderAt = renderAt;
+  window.__ready = false;
+  renderAt(initialMs);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      renderAt(initialMs);
+      window.__ready = true;
+    });
+  } else {
+    window.__ready = true;
+  }
+})();
+</script>
+</body>
+</html>

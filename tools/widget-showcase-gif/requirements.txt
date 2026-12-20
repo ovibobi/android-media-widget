@@ -1,0 +1,10 @@
+# Python dependencies for tools/widget-showcase-gif/assemble.py.
+# These are only for the offline README/promotion asset generator; the Android app
+# has no Python or runtime dependency on them.
+# Tested with Python 3.14 on Windows 11 (Pillow >= 11 and numpy are required by the
+# quantiser; the versions below are the ones used to produce the committed assets).
+# Install into the git-ignored cache (reused automatically by regenerate.ps1):
+#   python -m pip install --target .cache/widget-showcase-gif/py -r tools/widget-showcase-gif/requirements.txt
+# or install into any venv/active Python and pass -Python / -ToolsPath to regenerate.ps1.
+Pillow==13.0.0
+numpy==2.5.5

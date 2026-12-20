@@ -59,6 +59,8 @@ docs/
   mockups/                         Design exploration HTML mockups
   media-integration-report.md      Engineering log
   start-report.md                  Project start report
+tools/
+  widget-showcase-gif/             README showcase GIF generator (see its README.md)
 ```
 
 ## Toolchain and build
@@ -129,3 +131,17 @@ match F-Droid's buildserver.
 - `app/src/androidTest/.../ui/home/MediaWidgetHomeScreenTest.kt` – Compose UI test asserting the
   home screen headline, widget setup steps, real widget preview, Appearance button and
   Notification access row are displayed.
+
+## README showcase GIF
+
+The animated style-showcase GIF at the top of the README (`docs/screenshots/widget-styles-showcase-stage.gif`)
+is rendered from an HTML/SVG frame generator based on the accepted widget mockup, not captured from a
+phone. To regenerate or customize it — or the transparent strip variant, poster PNG and contact sheet —
+see [`tools/widget-showcase-gif/README.md`](../tools/widget-showcase-gif/README.md). The tooling needs
+Node.js, Microsoft Edge and Python with Pillow/numpy; it adds no app, Gradle or CI dependency.
+
+Put any generator/tool scratch data (cached Python packages or venvs, extracted frames, previews,
+validation reports, downloaded helpers) under the repo-local, git-ignored `.cache/<tool-name>/` folder
+— e.g. `.cache/widget-showcase-gif/`; `.gitignore` also covers `__pycache__/`, `*.pyc`, `*.pyo`,
+`.venv/`, `venv/`, `.pytest_cache/` and `node_modules/`. Keep temporary files out of tracked folders
+and out of other hidden worktree-root folders.
