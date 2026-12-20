@@ -18,3 +18,14 @@ local.properties
 *.jks
 *.keystore
 keystore.properties
+# Local untracked tool caches and temp work: put generator scratch data under .cache/<tool-name>/.
+.cache/
+# Python caches and local virtualenvs (tools/widget-showcase-gif and future tooling).
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+# Node helper tooling (capture.mjs uses built-ins only; ignore any future node_modules).
+node_modules/

@@ -13,7 +13,13 @@
 
 ## ✨ Widget styles
 
-**Now playing** — album art, playing-app badge, title / artist, previous / play-pause / next, elapsed / duration and live progress in one 4×1 row. Four real captures from the phone show the theme, intensity, background, text-color and accent range:
+<div align="center">
+  <img src="docs/screenshots/widget-styles-showcase-stage.gif" alt="Animated preview of Media Widget style combinations (8 looks)" width="900">
+  <br>
+  <sub><b>Animated style showcase</b> — eight looks cycling in a 14-second loop</sub>
+</div>
+
+**Now playing** — album art, playing-app badge, title / artist, previous / play-pause / next, elapsed / duration and live progress in one 4×1 row. Four real phone captures below show the theme, intensity, background, text-color and accent range:
 
 <div align="center">
   <img src="docs/screenshots/style-dark-violet.png" alt="Media Widget — Dark · Violet style: Wasn't Expecting That by Jamie Lawson" width="410">
