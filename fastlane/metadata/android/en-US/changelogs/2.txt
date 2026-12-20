@@ -1,6 +1,7 @@
-Initial F-Droid release.
+Media Widget 1.1
 
-- One-row (4×1) home-screen widget: album art, title/artist, progress bar, elapsed clock, and previous/play-pause/next controls.
-- Mirrors the active media session via notification access, so it works with any player that publishes one.
-- App shell shows notification access status and a live Now playing card.
-- No ads, no tracking, and no network permission.
+- One-row (4×1) home-screen widget: album art, title and artist, progress bar, elapsed time, and previous / play-pause / next controls.
+- Shows what's playing in any app that shares Android media controls, like YouTube Music, Spotify, Tidal and podcasts.
+- App home shows notification access status and a live Now playing card.
+- No ads, no tracking and no network permission.
+- Install guide with screenshots, GPL-3.0-or-later license, and F-Droid-ready reproducible builds.

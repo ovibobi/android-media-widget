@@ -218,7 +218,93 @@ jobs:
           ATTEST_OUTCOME: ${{ steps.attest.outcome }}
         run: |
           set -euo pipefail
+
+          # Extract the user-facing "What's new" text for the pushed tag from
+          # CHANGELOG.md. Headings look like "## [v1.3] - 2026-12-20"; a tag
+          # "v1.3" (or "v1.3.0") matches "## [v1.3]" (or "## [v1.3.0]").
+          # The version is only ever used as a literal string in awk (never
+          # as a regex).
+          release_tag="$GITHUB_REF_NAME"
+          version="${release_tag#v}"
+          version_candidates=("$version")
+          case "$version" in
+            *.*.*)
+              case "$version" in
+                *.0) version_candidates+=("${version%.0}") ;;
+              esac
+              ;;
+            *.*)
+              version_candidates+=("${version}.0")
+              ;;
+          esac
+
+          extract_changelog_section() {
+            local wanted="$1"
+            [ -f CHANGELOG.md ] || return 0
+            awk -v version="${wanted}" '
+              index($0, "## [v" version "]") == 1 || index($0, "## [" version "]") == 1 { found = 1; next }
+              found && /^## \[/ { exit }
+              found && NF == 0 { if (started) pending = pending $0 "\n"; next }
+              found {
+                started = 1
+                if (pending != "") { printf "%s", pending; pending = "" }
+                print
+              }
+            ' CHANGELOG.md
+          }
+
+          whats_new=""
+          whats_new_source=""
+          for candidate in "${version_candidates[@]}"; do
+            whats_new="$(extract_changelog_section "$candidate")"
+            if [ -n "$whats_new" ]; then
+              whats_new_source="CHANGELOG.md (${candidate})"
+              break
+            fi
+          done
+
+          if [ -z "$whats_new" ]; then
+            version_code=""
+            if [ -f app/build.gradle.kts ]; then
+              version_code="$(awk -F= '
+                /^[[:space:]]*versionCode[[:space:]]*=/ {
+                  value = $2
+                  gsub(/[^0-9]/, "", value)
+                  print value
+                  exit
+                }
+              ' app/build.gradle.kts)"
+            fi
+            fastlane_changelog="fastlane/metadata/android/en-US/changelogs/${version_code}.txt"
+            if [ -n "$version_code" ] && [ -f "$fastlane_changelog" ]; then
+              whats_new="$(awk '
+                /^Media Widget [0-9]/ { next }
+                /^[[:space:]]*$/ { if (started) pending = pending $0 "\n"; next }
+                {
+                  started = 1
+                  if (pending != "") { printf "%s", pending; pending = "" }
+                  print
+                }
+              ' "$fastlane_changelog")"
+              if [ -n "$whats_new" ]; then
+                whats_new_source="$fastlane_changelog"
+              fi
+            fi
+          fi
+
+          if [ -n "$whats_new" ]; then
+            echo "Including What's new from ${whats_new_source}."
+          else
+            echo "No CHANGELOG.md section or Fastlane changelog found for ${release_tag}; publishing without a What's new section."
+          fi
+
           {
+            if [ -n "$whats_new" ]; then
+              echo "## What's new"
+              echo ""
+              printf '%s\n' "$whats_new"
+              echo ""
+            fi
             echo "## Media Widget ${GITHUB_REF_NAME}"
             echo ""
             echo "- **APK:** \`${APK_NAME}\`"
