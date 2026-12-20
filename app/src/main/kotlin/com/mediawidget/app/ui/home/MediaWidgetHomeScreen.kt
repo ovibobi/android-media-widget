@@ -8,6 +8,9 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +20,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -41,13 +46,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mediawidget.app.R
+import com.mediawidget.app.appearance.AppearancePalette
+import com.mediawidget.app.appearance.WidgetAppearance
 import com.mediawidget.app.media.MediaSessionRepository
 import com.mediawidget.app.media.NowPlayingState
 import com.mediawidget.app.media.formatTime
@@ -63,7 +75,11 @@ import kotlinx.coroutines.delay
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MediaWidgetHomeScreen(modifier: Modifier = Modifier) {
+fun MediaWidgetHomeScreen(
+  modifier: Modifier = Modifier,
+  appearance: WidgetAppearance = WidgetAppearance.DEFAULTS,
+  onOpenAppearance: () -> Unit = {},
+) {
   val context = LocalContext.current
   val canPinWidget = remember(context) { isPinWidgetSupported(context) }
   val mediaState by MediaSessionRepository.state.collectAsState()
@@ -92,6 +108,7 @@ fun MediaWidgetHomeScreen(modifier: Modifier = Modifier) {
         state = mediaState,
         onManageAccess = { openNotificationAccessSettings(context) },
       )
+      AppearanceCard(appearance = appearance, onClick = onOpenAppearance)
       InfoCard(title = stringResource(R.string.home_add_widget_title)) {
         StepText(stringResource(R.string.home_step_1))
         StepText(stringResource(R.string.home_step_2))
@@ -112,6 +129,73 @@ fun MediaWidgetHomeScreen(modifier: Modifier = Modifier) {
           )
         }
       }
+    }
+  }
+}
+
+@Composable
+private fun AppearanceCard(appearance: WidgetAppearance, onClick: () -> Unit) {
+  val systemDark = isSystemInDarkTheme()
+  val palette = remember(appearance, systemDark) {
+    AppearancePalette.resolve(appearance, systemDark)
+  }
+  val description = stringResource(R.string.home_appearance_description)
+  Card(
+    modifier = Modifier
+      .fillMaxWidth()
+      .testTag("home_appearance_card")
+      .clickable(role = Role.Button, onClick = onClick)
+      .semantics { contentDescription = description },
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+  ) {
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(16.dp),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Box(
+          modifier = Modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(Color(palette.effectiveBgArgb))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+        )
+        Box(
+          modifier = Modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(Color(palette.accentArgb)),
+        )
+        Box(
+          modifier = Modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(Color(palette.titleArgb))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+        )
+      }
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = stringResource(R.string.home_appearance_title),
+          style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+          text = stringResource(R.string.home_appearance_subtitle),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      Icon(
+        painter = painterResource(R.drawable.ic_chevron_right),
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
     }
   }
 }

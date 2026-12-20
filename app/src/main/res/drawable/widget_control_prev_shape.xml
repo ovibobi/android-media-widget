@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- White oval for the previous-track button (tinted at render time). Kept as its own drawable
+     resource: HyperOS's widget renderer shares ImageView color-filter state between views that
+     reference the same src drawable, so each circle uses a distinct resource. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="#FFFFFFFF" />
+</shape>

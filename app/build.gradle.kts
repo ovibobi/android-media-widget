@@ -44,6 +44,12 @@ android {
   }
 
   buildTypes {
+    debug {
+      // Side-by-side bake-off identity: debug builds install as com.mediawidget.app.ds so they can
+      // coexist with the other candidate. Release keeps com.mediawidget.app. Debug-only; drop
+      // this suffix (and app/src/debug/res) when shipping the winner.
+      applicationIdSuffix = ".ds"
+    }
     release {
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

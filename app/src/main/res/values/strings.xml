@@ -22,6 +22,70 @@
     <string name="widget_nothing_playing_title">Nothing playing</string>
     <string name="widget_nothing_playing_body">Start a track in Spotify, YouTube Music, Tidal or any player</string>
 
+    <!-- Appearance screen (in-app and launcher config) -->
+    <string name="appearance_title">Appearance</string>
+    <string name="appearance_back">Back</string>
+    <string name="appearance_cancel">Cancel</string>
+    <string name="appearance_reset">Reset</string>
+    <string name="appearance_done">Done</string>
+    <string name="appearance_reset_to_defaults">Reset to defaults</string>
+    <string name="appearance_live_preview">Live preview</string>
+    <string name="appearance_preview_description">Live 4x1 widget preview</string>
+    <string name="appearance_preview_caption_system">System → %1$s card · 4x1</string>
+    <string name="appearance_preview_caption">%1$s card · 4x1</string>
+    <string name="appearance_theme_system">System</string>
+    <string name="appearance_theme_light">Light</string>
+    <string name="appearance_theme_dark">Dark</string>
+    <string name="appearance_section_theme">Theme</string>
+    <string name="appearance_section_background">Background</string>
+    <string name="appearance_section_text">Text color</string>
+    <string name="appearance_section_accent">Accent color</string>
+    <string name="appearance_theme_hint">Base palette: default card, text, controls and track colors.</string>
+    <string name="appearance_intensity_label">Color intensity</string>
+    <string name="appearance_intensity_caption">Overall saturation</string>
+    <string name="appearance_intensity_soft">Soft</string>
+    <string name="appearance_intensity_vivid">Vivid</string>
+    <string name="appearance_intensity_hint_soft" formatted="false">Soft keeps the current pastel-like saturation: background 36%, text 45%, accent 85%.</string>
+    <string name="appearance_intensity_hint_vivid" formatted="false">Vivid boosts overall saturation: background 60%, text 70%, accent 96%, with more saturated preset variants.</string>
+    <string name="appearance_bg_auto">Auto</string>
+    <string name="appearance_bg_custom">Custom</string>
+    <string name="appearance_bg_hint_auto">Auto uses the theme\'s default card background.</string>
+    <string name="appearance_bg_hint_custom">Custom overrides the widget card only; opacity lets the wallpaper show through.</string>
+    <string name="appearance_text_auto">Auto</string>
+    <string name="appearance_text_custom">Custom</string>
+    <string name="appearance_text_hint_auto">Auto picks light or dark text from the effective background.</string>
+    <string name="appearance_text_hint_custom">Custom text color with a live contrast guard against the effective background.</string>
+    <string name="appearance_slider_hue">Hue</string>
+    <string name="appearance_slider_lightness">Lightness</string>
+    <string name="appearance_slider_opacity">Opacity</string>
+    <string name="appearance_value_degrees">%1$d°</string>
+    <string name="appearance_value_percent">%1$d%%</string>
+    <string name="appearance_slider_description_hue">Hue %1$d degrees</string>
+    <string name="appearance_slider_description_lightness">Lightness %1$d percent</string>
+    <string name="appearance_slider_description_opacity">Opacity %1$d percent</string>
+    <string name="appearance_slider_background_hue">Background hue</string>
+    <string name="appearance_slider_background_lightness">Background lightness</string>
+    <string name="appearance_slider_background_opacity">Background opacity</string>
+    <string name="appearance_slider_text_hue">Text hue</string>
+    <string name="appearance_slider_text_lightness">Text lightness</string>
+    <string name="appearance_slider_accent_hue">Custom accent hue</string>
+    <string name="appearance_slider_accent_lightness">Custom accent lightness</string>
+    <string name="appearance_text_status_good">Custom text - contrast %1$s - passes WCAG AA (4.5:1)</string>
+    <string name="appearance_text_status_warn">Custom text - contrast %1$s - below 4.5:1</string>
+    <string name="appearance_text_status_low">Custom text - contrast %1$s - below 3:1</string>
+    <string name="appearance_guard_low_title">Low contrast (%1$s)</string>
+    <string name="appearance_guard_very_low_title">Very low contrast (%1$s)</string>
+    <string name="appearance_guard_low_body">Below the 4.5:1 accessibility threshold; text may be hard to read.</string>
+    <string name="appearance_guard_very_low_body">Too close to the background; this text will be hard to read.</string>
+    <string name="appearance_use_auto_text">Use Auto text</string>
+    <string name="appearance_accent_hint">Colors the play/pause circle and the progress fill.</string>
+    <string name="appearance_accent_custom">Custom</string>
+    <string name="appearance_accent_preset_description">%1$s accent</string>
+    <string name="appearance_accent_custom_description">Custom accent</string>
+    <string name="appearance_accent_note">Accent is close to the card color (%1$s). Try a lighter or darker lightness.</string>
+    <string name="appearance_footer_offline">Offline only. Saved in SharedPreferences. No network, ads, tracking or accounts.</string>
+    <string name="appearance_footer_tip">Tip: custom sliders appear only when a section\'s Custom option is selected. Your custom colors are remembered when you switch back to Auto or a preset, and Color intensity (Soft / Vivid) changes overall saturation without losing them.</string>
+
     <!-- App shell -->
     <string name="home_headline">Your media controls, on the home screen</string>
     <string name="home_summary">Media Widget mirrors the active media session on your phone — Spotify, YouTube Music, Tidal or any other player — so you can see what\'s playing and control it from your home screen.</string>
@@ -41,4 +105,7 @@
     <string name="home_step_4">4. Tap play, pause or skip on the widget to control the active player.</string>
     <string name="home_add_widget_button">Add widget to home screen</string>
     <string name="home_add_widget_unsupported">This launcher does not offer the quick add button. Add the widget from the home screen\'s widget picker instead.</string>
+    <string name="home_appearance_title">Appearance</string>
+    <string name="home_appearance_subtitle">Theme, background, text and accent for your widget</string>
+    <string name="home_appearance_description">Open appearance settings</string>
 </resources>

@@ -27,6 +27,18 @@
             </intent-filter>
         </activity>
 
+        <!-- Launcher add-widget configuration (android:configure) and long-press reconfigure. -->
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/appearance_title"
+            android:theme="@style/Theme.MediaWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".widget.MediaWidgetReceiver"
             android:exported="true"

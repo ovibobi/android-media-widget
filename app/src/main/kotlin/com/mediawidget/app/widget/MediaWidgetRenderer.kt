@@ -5,11 +5,20 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
 import com.mediawidget.app.MainActivity
 import com.mediawidget.app.R
+import com.mediawidget.app.appearance.AppearancePalette
+import com.mediawidget.app.appearance.AppearanceStore
+import com.mediawidget.app.appearance.WidgetPalette
+import com.mediawidget.app.appearance.isSystemDark
 import com.mediawidget.app.media.MediaSessionRepository
 import com.mediawidget.app.media.NowPlayingState
 import com.mediawidget.app.media.formatClockTime
@@ -22,6 +31,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.max
 
 /**
  * Renders the one-row (4×1) Media Widget with classic RemoteViews and applies every later change
@@ -29,15 +39,21 @@ import kotlinx.coroutines.launch
  *
  * Full RemoteViews updates make launchers such as HyperOS tear down and re-inflate the widget view
  * hierarchy (the visible blink and elements jumping into place). Partial updates only re-apply the
- * changed view properties (text, bitmap, icon, chronometer, progress) onto the existing views, so:
+ * changed view properties (text, bitmap, icon, chronometer, progress, palette colors) onto the
+ * existing views, so:
  * - pressing play/pause, next or previous updates the affected views in place — no redraw, no
  *   rearrangement, no flash;
  * - the progress bar (and the self-ticking Chronometer) advance every second while playing via a
- *   tiny progress-only partial update, without touching the rest of the widget.
+ *   tiny progress-only partial update, without touching the rest of the widget;
+ * - appearance changes repaint the palette colors of every widget instance via a tiny partial
+ *   update (throttled while dragging sliders, flushed on release/Done).
  */
 object MediaWidgetRenderer {
   const val PROGRESS_MAX = 1000
   private const val TICK_MS = 1_000L
+  private const val APPEARANCE_DEBOUNCE_MS = 80L
+  private const val PROGRESS_BITMAP_WIDTH = 256
+  private const val PROGRESS_BITMAP_HEIGHT = 8
 
   private const val REQUEST_PREVIOUS = 1
   private const val REQUEST_TOGGLE = 2
@@ -53,8 +69,9 @@ object MediaWidgetRenderer {
   private var currentState: NowPlayingState = NowPlayingState()
   private var stateReceivedAtMs: Long = 0L
   private var tickerJob: Job? = null
+  private var appearanceJob: Job? = null
 
-  /** Starts observing the media session repository (idempotent). */
+  /** Starts observing the media session repository and appearance store (idempotent). */
   fun start(context: Context) {
     val app = context.applicationContext
     appContext = app
@@ -63,6 +80,17 @@ object MediaWidgetRenderer {
     scope.launch {
       MediaSessionRepository.state.collect { state ->
         onStateChanged(app, state)
+      }
+    }
+    scope.launch {
+      var initial = true
+      AppearanceStore.get(app).appearance.collect {
+        if (initial) {
+          // The initial value is already applied by every full/partial widget render.
+          initial = false
+        } else {
+          scheduleAppearanceApply(app)
+        }
       }
     }
   }
@@ -87,6 +115,61 @@ object MediaWidgetRenderer {
     ensureTicker(app)
   }
 
+  /**
+   * Repaints the palette of every bound widget in place via a partial update. Called when the
+   * appearance changes, when Done is pressed in the config activity, or when system dark mode
+   * changes while the System theme is active.
+   */
+  fun applyAppearanceNow(context: Context) {
+    val app = context.applicationContext
+    appearanceJob?.cancel()
+    appearanceJob = null
+    applyAppearance(app)
+  }
+
+  /** System configuration changed (for example dark mode toggled): repaint with the new theme. */
+  fun onConfigurationChanged(context: Context) {
+    scheduleAppearanceApply(context.applicationContext)
+  }
+
+  private fun scheduleAppearanceApply(app: Context) {
+    appearanceJob?.cancel()
+    appearanceJob = scope.launch {
+      delay(APPEARANCE_DEBOUNCE_MS)
+      applyAppearance(app)
+    }
+  }
+
+  private fun applyAppearance(app: Context) {
+    val ids = widgetIds(app)
+    if (ids.isEmpty()) return
+    val palette = resolvePalette(app)
+    val sdkInt = Build.VERSION.SDK_INT
+    val partial = RemoteViews(app.packageName, R.layout.media_widget_root)
+    RemoteViewsPalette.apply(partial, palette, sdkInt)
+    if (sdkInt < Build.VERSION_CODES.S) {
+      partial.setImageViewBitmap(
+        R.id.progress_img,
+        buildProgressBitmap(currentProgressLevel(), palette),
+      )
+    }
+    AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(ids, partial)
+  }
+
+  private fun resolvePalette(app: Context): WidgetPalette =
+    AppearancePalette.resolve(
+      appearance = AppearanceStore.get(app).appearance.value,
+      systemDark = isSystemDark(app),
+    )
+
+  private fun currentProgressLevel(): Int {
+    val state = currentState
+    if (!state.hasSession || state.durationMs <= 0L) return 0
+    val elapsed = (SystemClock.elapsedRealtime() - stateReceivedAtMs).coerceAtLeast(0L)
+    val position = livePositionMs(state, elapsed)
+    return progressLevel(position, state.durationMs, PROGRESS_MAX)
+  }
+
   private fun ensureTicker(app: Context) {
     val state = currentState
     val shouldTick =
@@ -109,8 +192,14 @@ object MediaWidgetRenderer {
         val elapsed = (SystemClock.elapsedRealtime() - stateReceivedAtMs).coerceAtLeast(0L)
         val position = livePositionMs(latest, elapsed)
         val progress = progressLevel(position, latest.durationMs, PROGRESS_MAX)
-        val partial = RemoteViews(ctx.packageName, R.layout.media_widget_root).apply {
-          setProgressBar(R.id.progress_bar, PROGRESS_MAX, progress, false)
+        val partial = RemoteViews(ctx.packageName, R.layout.media_widget_root)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+          partial.setProgressBar(R.id.progress_bar, PROGRESS_MAX, progress, false)
+        } else {
+          partial.setImageViewBitmap(
+            R.id.progress_img,
+            buildProgressBitmap(progress, resolvePalette(ctx)),
+          )
         }
         AppWidgetManager.getInstance(ctx).partiallyUpdateAppWidget(ids, partial)
       }
@@ -124,13 +213,15 @@ object MediaWidgetRenderer {
   /**
    * Builds a RemoteViews for the widget. With [includeButtonIntents] the button click listeners
    * are attached too (full render); otherwise the returned RemoteViews carries only the content
-   * actions for a partial in-place update.
+   * and palette actions for a partial in-place update.
    */
   private fun buildRemoteViews(
     app: Context,
     state: NowPlayingState,
     includeButtonIntents: Boolean,
   ): RemoteViews {
+    val palette = resolvePalette(app)
+    val sdkInt = Build.VERSION.SDK_INT
     val rv = RemoteViews(app.packageName, R.layout.media_widget_root)
     val hasContent = state.listenerEnabled && state.hasSession
 
@@ -165,7 +256,7 @@ object MediaWidgetRenderer {
       }
 
       rv.setImageViewResource(
-        R.id.btn_play_pause,
+        R.id.play_icon,
         if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
       )
       rv.setContentDescription(
@@ -173,11 +264,11 @@ object MediaWidgetRenderer {
         app.getString(if (state.isPlaying) R.string.widget_pause else R.string.widget_play),
       )
       rv.setBoolean(R.id.btn_previous, "setEnabled", state.canSkipPrevious)
-      rv.setInt(R.id.btn_previous, "setImageAlpha", if (state.canSkipPrevious) 255 else 96)
+      rv.setInt(R.id.prev_icon, "setImageAlpha", if (state.canSkipPrevious) 255 else 96)
       rv.setBoolean(R.id.btn_play_pause, "setEnabled", state.canTogglePlayPause)
-      rv.setInt(R.id.btn_play_pause, "setImageAlpha", if (state.canTogglePlayPause) 255 else 96)
+      rv.setInt(R.id.play_icon, "setImageAlpha", if (state.canTogglePlayPause) 255 else 96)
       rv.setBoolean(R.id.btn_next, "setEnabled", state.canSkipNext)
-      rv.setInt(R.id.btn_next, "setImageAlpha", if (state.canSkipNext) 255 else 96)
+      rv.setInt(R.id.next_icon, "setImageAlpha", if (state.canSkipNext) 255 else 96)
 
       // Keep the clock row and progress bar in the layout even when the player has not reported a
       // duration yet (players commonly omit it for a moment while skipping tracks). Hiding them
@@ -189,12 +280,16 @@ object MediaWidgetRenderer {
         R.id.clock_total,
         if (hasDuration) " / " + formatClockTime(durationMs) else "",
       )
-      rv.setProgressBar(
-        R.id.progress_bar,
-        PROGRESS_MAX,
-        if (hasDuration) progressLevel(state.positionMs, durationMs, PROGRESS_MAX) else 0,
-        false,
-      )
+      val progress = if (hasDuration) progressLevel(state.positionMs, durationMs, PROGRESS_MAX) else 0
+      if (sdkInt >= Build.VERSION_CODES.S) {
+        rv.setViewVisibility(R.id.progress_bar, View.VISIBLE)
+        rv.setViewVisibility(R.id.progress_img, View.GONE)
+        rv.setProgressBar(R.id.progress_bar, PROGRESS_MAX, progress, false)
+      } else {
+        rv.setViewVisibility(R.id.progress_bar, View.GONE)
+        rv.setViewVisibility(R.id.progress_img, View.VISIBLE)
+        rv.setImageViewBitmap(R.id.progress_img, buildProgressBitmap(progress, palette))
+      }
 
       rv.setOnClickPendingIntent(R.id.widget_root, openPlayerPendingIntent(app, state.packageName))
     } else {
@@ -208,6 +303,9 @@ object MediaWidgetRenderer {
       rv.setTextViewText(R.id.placeholder_body, app.getString(bodyRes))
       rv.setOnClickPendingIntent(R.id.widget_root, mainActivityPendingIntent(app))
     }
+
+    // Apply the palette last so no content action can overwrite a color.
+    RemoteViewsPalette.apply(rv, palette, sdkInt)
 
     if (includeButtonIntents) {
       rv.setOnClickPendingIntent(
@@ -224,6 +322,28 @@ object MediaWidgetRenderer {
       )
     }
     return rv
+  }
+
+  /**
+   * Bitmap-backed progress bar for API 24-30 (and any launcher where ProgressBar tinting is
+   * unreliable): rounded track + rounded accent fill, drawn with the resolved palette colors.
+   */
+  private fun buildProgressBitmap(level: Int, palette: WidgetPalette): Bitmap {
+    val width = PROGRESS_BITMAP_WIDTH
+    val height = PROGRESS_BITMAP_HEIGHT
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val radius = height / 2f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.color = palette.trackArgb
+    canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, paint)
+    val fraction = (level.toFloat() / PROGRESS_MAX).coerceIn(0f, 1f)
+    if (fraction > 0f) {
+      paint.color = palette.accentArgb
+      val fillWidth = max(height.toFloat(), width * fraction)
+      canvas.drawRoundRect(RectF(0f, 0f, fillWidth, height.toFloat()), radius, radius, paint)
+    }
+    return bitmap
   }
 
   private fun actionPendingIntent(app: Context, action: String, requestCode: Int): PendingIntent {
