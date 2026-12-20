@@ -33,7 +33,7 @@
   <sub><b>Vivid · Custom background</b> — custom card color and opacity</sub>
 </div>
 
-[✨ Styles](#-widget-styles) · [🎨 Features](#-features) · [📸 Screenshots](#-screenshots) · [🚀 Quick start](#-quick-start) · [📚 Docs](#-documentation) · [📝 Changelog](CHANGELOG.md) · [📄 License](#-license)
+[✨ Styles](#-widget-styles) · [🎨 Features](#-features) · [📸 Screenshots](#-screenshots) · [🚀 Quick start](#-quick-start) · [📚 Docs](#-documentation) · [❓ FAQ](#-faq) · [📝 Changelog](CHANGELOG.md) · [📄 License](#-license)
 
 ## ✨ Features
 
@@ -76,6 +76,72 @@ Real captures from the app, dark and light:
 - 📝 [Engineering log](docs/media-integration-report.md) — detailed record of the media-integration work, badge design iterations and verification captures.
 - 📋 [Project start report](docs/start-report.md) — initial design decisions and setup notes.
 - 🎨 [Design mockups](docs/mockups/) — HTML explorations of the 4×1 widget layout, app-icon badge treatments and icon concepts.
+
+## ❓ FAQ
+
+### Why does Media Widget need notification access — is that safe?
+
+Android only lets an app read and control other players' media sessions through a notification-listener service. Media Widget uses that access only for the active media session's metadata and transport controls (play / pause / previous / next). It does not read or store notification content, has no `INTERNET` permission, and has no ads, analytics or accounts; settings are stored locally. You can check the [manifest](app/src/main/AndroidManifest.xml) and source, verify the release checksum, or build it from source.
+
+### Why is there no `INTERNET` permission? / "No permissions at all?"
+
+It really has no `INTERNET` permission. The manifest's only `uses-permission` is `com.android.launcher.permission.INSTALL_SHORTCUT`, used for Xiaomi/HyperOS **Home screen shortcuts** when pinning the widget; notification access is a system-granted listener service, not a normal internet permission. There are no ads, analytics, accounts or network libraries in the app either. You can inspect [`app/src/main/AndroidManifest.xml`](app/src/main/AndroidManifest.xml) or [build it yourself](docs/development.md).
+
+### Does it work with Spotify, YouTube Music or other players?
+
+Yes — it mirrors whichever Android media session is active (the same session behind the notification-shade controls), so it works with apps that publish one, including Spotify, YouTube Music, Tidal, podcasts, browsers and local players. It doesn't integrate with any single service's API and has no internet permission. It mirrors one active session at a time; some apps don't expose readable artwork, in which case it shows a placeholder.
+
+### What are the known limitations?
+
+- Seeking is display-only — tapping the progress bar doesn't seek yet.
+- It mirrors one active media session at a time (playing, else the most recently changed), so there's no picker when several players have paused sessions.
+- Some players only publish an artwork URI other apps can't read; it falls back to a placeholder.
+- Some players announce a skip in two steps, so a new title can briefly show the old cover until the new artwork arrives.
+- System-themed widgets repaint on the next media event or app open after a force-stop.
+- The widget is a 4×1 row and horizontally resizable (180 dp minimum width).
+- On Xiaomi/HyperOS, the quick-add button needs **Home screen shortcuts** allowed under **App info → Other permissions**. If the pin prompt doesn't open, the app shows a fallback dialog and the launcher widget picker (long-press home → **Widgets** → **Media Widget**) works regardless.
+
+See [Current behavior and known limitations](docs/behavior.md) for the full details.
+
+### Play Protect says "App blocked" or "App not installed" — how do I install it?
+
+This is normal for APKs installed from a browser/file manager that request notification-listener access (Android 13+ restricted settings). The [install guide](docs/install.md) walks through it with screenshots; in short:
+
+1. Allow installs from the file manager/browser you're using.
+2. When Play Protect says **App blocked**, open Play Store → **Play Protect** → settings and pause scanning for the install.
+3. Install the APK again.
+4. Open the app → **Allow access** → **Media Widget** in notification access. If **Allow notification access** is greyed out, open **App info → Advanced settings → Allow restricted settings**, then go back.
+5. Turn on **Allow notification access** (on HyperOS, tick the **Danger** acknowledgment and wait for **OK**).
+6. Turn Play Protect scanning back on afterwards.
+
+Labels vary by Android version and OEM; the guide was captured on a Xiaomi 17 Ultra with Android 17 / HyperOS 4.0.3. Only do this for an app/source you trust.
+
+### Why isn't it on F-Droid yet?
+
+F-Droid's inclusion policy requires new apps to be actively maintained in public for at least 6 months (with a few exceptions, such as proven users or an author already maintaining other F-Droid apps). The first merge request was closed on that basis in December 2026, so releases continue on GitHub while a resubmission is planned around June 2027. Until then, install from [GitHub Releases](https://github.com/ovibobi/android-media-widget/releases), or add `https://github.com/ovibobi/android-media-widget` in [Obtainium](https://github.com/ImranR98/Obtainium) for update notifications.
+
+### Why isn't it on Google Play?
+
+There's no Google Play listing yet — that's still a pending decision. Play requires a $25 developer account, identity verification, and for new personal accounts a closed test with 12+ testers for 14 days. For now the signed APK, SHA-256 checksum, build attestation and install guide are on [GitHub Releases](https://github.com/ovibobi/android-media-widget/releases).
+
+### How do I verify the APK?
+
+Download the APK and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/ovibobi/android-media-widget/releases), then compare the digest (`sha256sum -c SHA256SUMS.txt`, or `Get-FileHash` / `certutil -hashfile` on Windows). You can also verify the build provenance attestation:
+
+```sh
+gh attestation verify media-widget-<version>.apk --repo ovibobi/android-media-widget \
+  --signer-workflow ovibobi/android-media-widget/.github/workflows/android-ci.yml
+```
+
+See [CI and releases](docs/ci-and-releases.md#verifying-a-release) for details.
+
+### Is this AI-generated?
+
+AI coding tools were used as part of building Media Widget under the maintainer's direction. The code is GPL-3.0-or-later and public, the release APK is published with a SHA-256 checksum and a GitHub build provenance attestation, and the maintainer reviews and maintains the app. If that's a dealbreaker for you, that's understandable.
+
+### Can I fork, modify or bundle it?
+
+Yes — Media Widget is licensed under GPL-3.0-or-later. Keep the license and [NOTICE](NOTICE), and use your own name and icon for forks without implying endorsement or affiliation. Source: [ovibobi/android-media-widget](https://github.com/ovibobi/android-media-widget).
 
 ## 📄 License
 

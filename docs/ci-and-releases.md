@@ -93,7 +93,8 @@ gh attestation verify media-widget-<tag>.apk --repo ovibobi/android-media-widget
 
 > **Attestation plan requirement:** GitHub artifact attestations are available for public
 > repositories on all current plans, but for private repositories only on GitHub Enterprise
-> Cloud. This repository is private, so unless it is made public or the account is upgraded to
-> GitHub Enterprise Cloud, the attestation step fails: the workflow marks that step
-> `continue-on-error`, warns in the run summary and release notes, and still publishes the APK
-> plus `SHA256SUMS.txt`.
+> Cloud. This repository is public, and recent releases (v1.3 and v1.3.1) include the attestation
+> bundle alongside the APK and `SHA256SUMS.txt` (for example
+> `media-widget-v1.3.1.apk.attestation.json`). The workflow still marks the attestation step
+> `continue-on-error`: if it ever fails, the run summary and release notes warn and the APK plus
+> `SHA256SUMS.txt` are still published.
