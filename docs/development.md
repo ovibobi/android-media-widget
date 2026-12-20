@@ -4,10 +4,18 @@
 
 ```
 app/src/main/kotlin/com/mediawidget/app/
-  MediaWidgetApplication.kt        Starts media tracking + the widget renderer
+  MediaWidgetApplication.kt        Starts media tracking + renderer; watches system theme changes
   MainActivity.kt                  Launcher activity (edge-to-edge Compose shell)
-  ui/home/MediaWidgetHomeScreen.kt App shell: notification-access flow, now-playing card,
-                                   "Add widget to home screen" pin button (API 26+)
+  appearance/
+    WidgetAppearance.kt            Appearance model/defaults, accent presets, saturation rules
+    AppearancePalette.kt           Pure-Kotlin palette/contrast engine (JVM-testable)
+    AppearanceStore.kt             SharedPreferences codec + app-default/per-widget store
+    AppearanceState.kt             Pure app-default + per-widget state, fallback/seeding, summary
+  ui/home/MediaWidgetHomeScreen.kt App shell: real styled widget preview, Appearance button,
+                                   notification-access row, compact Add-widget card/pin button
+  ui/appearance/AppearanceScreen.kt Shared compact Appearance screen (app default + per-widget
+                                   config), sticky preview, selector controls, Reset/Use app default
+  ui/widget/MediaWidgetCard.kt     Compose rendering of the real 4x1 widget (Home + previews)
   ui/theme/                        Material 3 theme for the app shell
   media/
     MediaNotificationListener.kt   NotificationListenerService that grants access to media sessions
@@ -15,28 +23,35 @@ app/src/main/kotlin/com/mediawidget/app/
                                    artwork, playback position estimation and transport controls
     NowPlayingState.kt             Snapshot model + selection/progress/time formatting helpers
   widget/
-    MediaWidgetReceiver.kt         AppWidgetProvider: full render of the widget layout
+    MediaWidgetReceiver.kt         AppWidgetProvider: full render + per-widget cleanup on delete
     MediaWidgetActionReceiver.kt   Receives the widget buttons' broadcasts (prev / play-pause / next)
-    MediaWidgetRenderer.kt         Classic RemoteViews renderer: full render + in-place partial updates
-                                   + 1 s progress-bar ticker while playing
+    MediaWidgetRenderer.kt         Classic RemoteViews renderer: per-widget palettes, full render +
+                                   in-place partial updates, 1 s ticker, system-theme repaint passes
+    RemoteViewsPalette.kt          Applies palette tokens to RemoteViews (opaque tint + imageAlpha)
+    WidgetConfigActivity.kt        Launcher add/reconfigure per-widget config (Use app default/Done/Cancel)
+    WidgetPin.kt                   requestPinAppWidget helper, outcome policy, WidgetPinReceiver
 app/src/main/res/
-  xml/media_widget_info.xml        AppWidgetProviderInfo (4x1 one-row, horizontally resizable, home screen)
+  xml/media_widget_info.xml        AppWidgetProviderInfo (4x1 one-row, resizable, configurable)
   layout/media_widget_root.xml     The widget layout (stable view ids for partial updates)
   layout/media_widget_loading.xml  Placeholder shown until the first full render
   layout/widget_picker_preview.xml Static 4×1 preview shown in the launcher's widget picker
   drawable/widget_preview_art.xml  Preview artwork tile (gradient + note glyph)
-  drawable/widget_*.xml            Card/artwork/control/progress backgrounds
+  drawable/widget_*.xml            White shape resources tinted/alpha-set at render time:
+                                   card/card_clip, artwork, distinct prev/primary/next controls,
+                                   progress
   drawable/ic_{play,pause,skip_previous,skip_next,music_note}.xml  Widget icons
   drawable-nodpi/widget_preview_{badge,image}.png  Preview badge (note glyph + halo) and the
                                    previewImage bitmap fallback for older launchers
 docs/
   install.md                       Direct-APK install/sideload guide
-  architecture.md                  How the media integration works + RemoteViews blink fix
-  behavior.md                      Current behavior, known limitations and next steps
+  architecture.md                  Media integration, RemoteViews blink fix, appearance store,
+                                   theme repaint and pin-widget flow
+  behavior.md                      Current behavior, appearance/per-widget rules, known limitations
   development.md                   This file: project structure, toolchain/build, tests
   ci-and-releases.md               CI workflow, release signing and verification
-  screenshots/widget-{playing,paused}.png  The main README captures
-  install/                         Direct-APK install and notification-access captures (see install.md)
+  screenshots/                     README hero style strips and fresh app captures
+                                   (widget-{playing,paused}.png kept for the engineering log)
+  install/                         Direct-APK install, notification-access and current-app captures (see install.md)
   mockups/                         Design exploration HTML mockups
   media-integration-report.md      Engineering log
   start-report.md                  Project start report
@@ -83,8 +98,20 @@ match F-Droid's buildserver.
 
 ## Tests
 
+- `app/src/test/.../appearance/AppearancePaletteTest.kt` – local JUnit tests for HSL conversion,
+  luminance/contrast, alpha helpers, palette resolution for themes/intensities/backgrounds/text/
+  accents, transition/contrast notes and tint helpers.
+- `app/src/test/.../appearance/AppearanceStateTest.kt` – per-widget preference keys and round-trip,
+  legacy-global migration, fallback/copy-on-add/delete cleanup, existing-widget preservation on
+  app-default edits/reset, per-widget palette resolution, System-theme light/dark flipping and
+  `appearanceSummary`.
+- `app/src/test/.../appearance/WidgetAppearanceTest.kt` – defaults, clamping/sanitizing, enum
+  parsing, existing global preference codec round-trip and accent preset values.
+- `app/src/test/.../widget/WidgetPinTest.kt` – pure quick-add outcome decision (refused, silent
+  add, launcher UI opened, silent ignore → fallback).
 - `app/src/test/.../media/NowPlayingStateTest.kt` – local JUnit tests for progress/time formatting,
   `progressLevel`, live-position extrapolation and active-session selection.
+  Total: **63 JVM unit tests**.
 - `app/src/androidTest/.../media/MediaSessionRepositoryTest.kt` – end-to-end instrumented test
   that grants notification access via adb shell, creates a real `MediaSession` with metadata,
   artwork and duration, and verifies the repository mirrors it and forwards pause/play/next/previous
@@ -92,4 +119,5 @@ match F-Droid's buildserver.
   title/artist/album replaces the mirrored artwork (staged skip metadata) and that the playing
   app's badge bitmap is rendered for the session's package.
 - `app/src/androidTest/.../ui/home/MediaWidgetHomeScreenTest.kt` – Compose UI test asserting the
-  home screen headline and widget setup steps are displayed.
+  home screen headline, widget setup steps, real widget preview, Appearance button and
+  Notification access row are displayed.

@@ -28,8 +28,8 @@ android {
     applicationId = "com.mediawidget.app"
     minSdk = 24
     targetSdk = 37
-    versionCode = 3
-    versionName = "1.2"
+    versionCode = 4
+    versionName = "1.3"
   }
 
   signingConfigs {
@@ -44,12 +44,6 @@ android {
   }
 
   buildTypes {
-    debug {
-      // Side-by-side bake-off identity: debug builds install as com.mediawidget.app.ds so they can
-      // coexist with the other candidate. Release keeps com.mediawidget.app. Debug-only; drop
-      // this suffix (and app/src/debug/res) when shipping the winner.
-      applicationIdSuffix = ".ds"
-    }
     release {
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

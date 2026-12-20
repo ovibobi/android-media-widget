@@ -13,7 +13,8 @@ tags `v*`, and manual dispatches:
   `media-widget-<tag>.apk.attestation.json`.
 
 The release build does not rewrite `versionCode` / `versionName`; bump them in
-`app/build.gradle.kts` before tagging a new version.
+`app/build.gradle.kts` before tagging a new version. User-facing release notes live in
+`fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (e.g. `4.txt` for 1.3).
 
 ## Release signing
 
