@@ -40,13 +40,34 @@
    that owns the session (or the app when there is no session).
 5. **Rendering** — `MediaWidgetRenderer` renders the one-row layout once per widget
    (`MediaWidgetReceiver.onUpdate` → `AppWidgetManager.updateAppWidget`) and applies every later
-   change in place with `AppWidgetManager.partiallyUpdateAppWidget(...)`:
+   change in place with `AppWidgetManager.partiallyUpdateAppWidget(...)`, except when the widget
+   cannot be visible (screen off or our own UI in front), where a full update refreshes the base
+   RemoteViews retained by AppWidgetService without a visible blink:
    - content state changes (track/artist/artwork, playing-app badge, play/pause icon, button
      availability, clock base, duration text, progress, placeholder vs. content) are a single
      partial update;
    - while a track plays, a 1 s ticker sends a tiny progress-only partial update
      (`setProgressBar`), so the bar advances by itself without touching any other view;
    - the elapsed clock is a native `Chronometer` that ticks inside the launcher process on its own.
+   - **Re-sync / stale-widget recovery**: partial updates only apply to the launcher's live widget
+     view tree and are not the base RemoteViews retained by AppWidgetService, so a launcher that
+     drops them while the home screen is hidden (or re-inflates from an older base) can show stale
+     content until something sends a fresh update. `MediaWidgetRenderer` therefore:
+     - uses a **full** `updateAppWidget` whenever the widget certainly cannot be visible (screen
+       off, or one of our own activities is in the foreground), keeping the retained base views
+       current without a visible HyperOS re-inflation blink;
+     - re-syncs bound widgets in place (content partial at 0 / 350 / 1200 ms, after refreshing the
+       repository) on `ACTION_SCREEN_ON`, `ACTION_USER_PRESENT` (screen unlock), the legacy home-key
+       `CLOSE_SYSTEM_DIALOGS` broadcast, when our UI goes to the background, when the notification
+       listener reconnects, and after a fresh-process initial sync;
+     - sends a full update on `ACTION_SCREEN_OFF` (invisible) and pauses the 1 s ticker while the
+       display is off, resuming it on wake;
+     - re-applies full content in place every 5 s while playing (reusing the existing ticker, no
+       extra wakeups) and every 10 s while paused with the screen on and our UI backgrounded
+       (`IDLE_RESYNC_MS`) as a self-heal for gesture-navigation returns from another app, which
+       send no home-key broadcast. This stops while the screen is off or our app is foreground;
+     - renders a live-advanced playback position during re-sync passes so the Chronometer base and
+       progress bar never jump backwards.
    - the clock row and progress bar are always part of the layout while a session is shown: if a
      player briefly omits the duration while skipping (empty bar + elapsed clock only), nothing is
      hidden, so the vertically centred row never jumps up and down.
@@ -106,6 +127,10 @@ second) and when pressing play/pause, next or previous. Jetpack Glance is no lon
 - **Per-widget rendering and theme repaint**: full renders, partial media-state updates, the
   progress ticker and explicit appearance updates resolve each widget's palette from its own id
   (API < 31 progress bitmaps are built per widget).
+  `MediaSessionRepository.refresh` is called on wake/unlock/home/app-background re-syncs so
+  controllers and playback state that changed while the process was cached are reloaded; it keeps
+  each surviving session's last-activity timestamp so a refresh does not reshuffle which paused
+  session is mirrored.
   `MediaWidgetApplication.onConfigurationChanged(newConfig)` supplies the authoritative night-mode
   value; a runtime `ACTION_CONFIGURATION_CHANGED`
   receiver (registered exported) is kept as a fallback. `MediaWidgetRenderer.onConfigurationChanged`

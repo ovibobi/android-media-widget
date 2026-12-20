@@ -203,6 +203,12 @@ object MediaSessionRepository {
   }
 
   private fun applyControllersLocked(app: Context, newControllers: List<MediaController>) {
+    // Keep the last-activity timestamp of sessions that are still present, so a refresh (for
+    // example on screen-on) does not make every controller look freshly active and reshuffle the
+    // selected session among paused sessions.
+    val previousLastActiveAtMs = trackedControllers.associate {
+      it.controller.sessionToken to it.lastActiveAtMs
+    }
     // Re-register callbacks on the fresh controller list, so removed sessions stop calling us.
     trackedControllers.forEach { tracked ->
       runCatching { tracked.controller.unregisterCallback(tracked.callback) }
@@ -210,6 +216,7 @@ object MediaSessionRepository {
     trackedControllers.clear()
     newControllers.forEach { controller ->
       val tracked = TrackedController(controller)
+      previousLastActiveAtMs[controller.sessionToken]?.let { tracked.lastActiveAtMs = it }
       val callback = ControllerCallback(
         tracked = tracked,
         onEvent = { mainHandler.post { onControllerEvent(it) } },

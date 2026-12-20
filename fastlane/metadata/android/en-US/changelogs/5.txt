@@ -1,0 +1,5 @@
+Media Widget 1.3.1
+
+- The widget now updates reliably when you return to the home screen or unlock your phone, with no need to tap a button.
+- Track changes, play/pause changes and progress made while you were in another app show up as soon as you come back.
+- The progress bar and time continue to update on their own while the widget is on screen.

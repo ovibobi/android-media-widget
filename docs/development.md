@@ -4,7 +4,8 @@
 
 ```
 app/src/main/kotlin/com/mediawidget/app/
-  MediaWidgetApplication.kt        Starts media tracking + renderer; watches system theme changes
+  MediaWidgetApplication.kt        Starts media tracking + renderer; watches theme, screen/wake and
+                                   app lifecycle changes for widget re-syncs
   MainActivity.kt                  Launcher activity (edge-to-edge Compose shell)
   appearance/
     WidgetAppearance.kt            Appearance model/defaults, accent presets, saturation rules
@@ -26,7 +27,10 @@ app/src/main/kotlin/com/mediawidget/app/
     MediaWidgetReceiver.kt         AppWidgetProvider: full render + per-widget cleanup on delete
     MediaWidgetActionReceiver.kt   Receives the widget buttons' broadcasts (prev / play-pause / next)
     MediaWidgetRenderer.kt         Classic RemoteViews renderer: per-widget palettes, full render +
-                                   in-place partial updates, 1 s ticker, system-theme repaint passes
+                                   in-place partial updates, wake/home re-sync passes, 1 s ticker
+                                   with periodic content self-heal, system-theme repaint passes
+    WidgetRefreshPolicy.kt         Pure policy: full vs partial update mode, resync-trigger actions,
+                                   progress-ticker guards
     RemoteViewsPalette.kt          Applies palette tokens to RemoteViews (opaque tint + imageAlpha)
     WidgetConfigActivity.kt        Launcher add/reconfigure per-widget config (Use app default/Done/Cancel)
     WidgetPin.kt                   requestPinAppWidget helper, outcome policy, WidgetPinReceiver
@@ -109,9 +113,13 @@ match F-Droid's buildserver.
   parsing, existing global preference codec round-trip and accent preset values.
 - `app/src/test/.../widget/WidgetPinTest.kt` – pure quick-add outcome decision (refused, silent
   add, launcher UI opened, silent ignore → fallback).
+- `app/src/test/.../widget/WidgetRefreshPolicyTest.kt` – full/partial update mode selection
+  (invisible vs visible widget), progress-ticker guards (screen off, paused, no duration, no
+  widgets), wake/unlock/home partial re-sync actions, screen-off full re-sync and unrelated
+  actions ignored.
 - `app/src/test/.../media/NowPlayingStateTest.kt` – local JUnit tests for progress/time formatting,
   `progressLevel`, live-position extrapolation and active-session selection.
-  Total: **63 JVM unit tests**.
+  Total: **68 JVM unit tests**.
 - `app/src/androidTest/.../media/MediaSessionRepositoryTest.kt` – end-to-end instrumented test
   that grants notification access via adb shell, creates a real `MediaSession` with metadata,
   artwork and duration, and verifies the repository mirrors it and forwards pause/play/next/previous

@@ -10,6 +10,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
@@ -51,8 +52,11 @@ import kotlin.math.max
 object MediaWidgetRenderer {
   const val PROGRESS_MAX = 1000
   private const val TICK_MS = 1_000L
+  private const val CONTENT_RESYNC_TICKS = 5
+  private const val IDLE_RESYNC_MS = 10_000L
   private const val APPEARANCE_DEBOUNCE_MS = 80L
   private const val APPEARANCE_CONFIRM_MS = 500L
+  private val RESYNC_PASS_DELAYS_MS = longArrayOf(0L, 350L, 1_200L)
   private const val PROGRESS_BITMAP_WIDTH = 256
   private const val PROGRESS_BITMAP_HEIGHT = 8
 
@@ -70,8 +74,13 @@ object MediaWidgetRenderer {
   private var currentState: NowPlayingState = NowPlayingState()
   private var stateReceivedAtMs: Long = 0L
   private var tickerJob: Job? = null
+  private var idleResyncJob: Job? = null
   private var appearanceJob: Job? = null
   private var appearanceGeneration: Long = 0L
+  private var resyncJob: Job? = null
+  private var resyncGeneration: Long = 0L
+  private var initialSyncDone = false
+  private var appInForeground = false
 
   /** Starts observing the media session repository and appearance store (idempotent). */
   fun start(context: Context) {
@@ -90,9 +99,10 @@ object MediaWidgetRenderer {
   fun updateWidget(context: Context, appWidgetId: Int) {
     start(context)
     val app = context.applicationContext
+    syncLatestState()
     val remoteViews = buildRemoteViews(
       app = app,
-      state = currentState,
+      state = renderState(),
       palette = resolvePalette(app, appWidgetId),
       includeButtonIntents = true,
     )
@@ -100,25 +110,112 @@ object MediaWidgetRenderer {
     ensureTicker(app)
   }
 
+  /**
+   * Re-applies the current media state to every bound widget. Used when the user returns to the
+   * home screen (screen on / unlock / home press, our UI going to the background), when the screen
+   * turns off, and when the notification listener reconnects: it refreshes the media session
+   * repository first so controllers and state that changed while the process was cached/frozen are
+   * picked up, then updates the widgets.
+   *
+   * With [forceFull] (screen off, widget not visible) a full `updateAppWidget` is sent once, which
+   * also refreshes the base RemoteViews cached by AppWidgetService. Otherwise a content partial
+   * update is re-applied now and at two later passes — in place, without re-inflating — so a
+   * launcher that is still resuming or rebinding its widget host during the transition still lands
+   * on the current state.
+   */
+  fun resync(context: Context, forceFull: Boolean = false, refreshRepository: Boolean = true) {
+    val app = context.applicationContext
+    start(context)
+    if (refreshRepository) MediaSessionRepository.refresh(app)
+    syncLatestState()
+    scheduleResync(app, full = forceFull)
+  }
+
+  /**
+   * Tracks whether one of our own activities is in the foreground. While our UI is visible the home
+   * screen (and its widget) cannot be on screen, so full updates are safe and keep the launcher's
+   * base RemoteViews current. When our UI goes to the background the home screen may be reappearing,
+   * so the widget is re-synced in place.
+   */
+  fun onAppForegroundChanged(context: Context, foreground: Boolean) {
+    val app = context.applicationContext
+    if (appInForeground == foreground) return
+    appInForeground = foreground
+    if (!foreground) {
+      resync(app, forceFull = false)
+    } else {
+      ensureTicker(app)
+    }
+  }
+
   private fun onStateChanged(app: Context, state: NowPlayingState) {
     currentState = state
     stateReceivedAtMs = SystemClock.elapsedRealtime()
+    val isInitialSync = !initialSyncDone
+    initialSyncDone = true
     val ids = widgetIds(app)
+    val full = widgetUpdateMode(isInteractive(app), appInForeground) == WidgetUpdateMode.FULL
     if (ids.isNotEmpty()) {
-      val manager = AppWidgetManager.getInstance(app)
-      ids.forEach { id ->
-        manager.partiallyUpdateAppWidget(
-          id,
-          buildRemoteViews(
-            app = app,
-            state = state,
-            palette = resolvePalette(app, id),
-            includeButtonIntents = false,
-          ),
-        )
+      renderAll(app, ids, full = full)
+      if (isInitialSync && !full) {
+        // A freshly started process (possibly right after the launcher re-inflated the widget)
+        // sends its first update as a partial in-place refresh; repeat it shortly afterwards so a
+        // launcher that was still binding its widget host when the first pass arrived catches up.
+        scheduleResync(app, full = false)
       }
     }
     ensureTicker(app)
+  }
+
+  private fun syncLatestState() {
+    val latest = MediaSessionRepository.state.value
+    if (latest != currentState) {
+      currentState = latest
+      stateReceivedAtMs = SystemClock.elapsedRealtime()
+    }
+  }
+
+  private fun scheduleResync(app: Context, full: Boolean) {
+    val generation = ++resyncGeneration
+    resyncJob?.cancel()
+    resyncJob = null
+    // Full updates are also safe whenever our own UI is in front (the widget cannot be visible).
+    if (full || appInForeground) {
+      val ids = widgetIds(app)
+      if (ids.isNotEmpty()) renderAll(app, ids, full = true)
+      ensureTicker(app)
+      return
+    }
+    resyncJob = scope.launch {
+      var previousDelayMs = 0L
+      RESYNC_PASS_DELAYS_MS.forEach { delayMs ->
+        if (delayMs > previousDelayMs) delay(delayMs - previousDelayMs)
+        previousDelayMs = delayMs
+        if (generation != resyncGeneration) return@launch
+        syncLatestState()
+        val ids = widgetIds(app)
+        if (ids.isNotEmpty()) renderAll(app, ids, full = false)
+        ensureTicker(app)
+      }
+    }
+  }
+
+  private fun renderAll(app: Context, ids: IntArray, full: Boolean) {
+    val state = renderState()
+    val manager = AppWidgetManager.getInstance(app)
+    ids.forEach { id ->
+      val remoteViews = buildRemoteViews(
+        app = app,
+        state = state,
+        palette = resolvePalette(app, id),
+        includeButtonIntents = full,
+      )
+      if (full) {
+        manager.updateAppWidget(id, remoteViews)
+      } else {
+        manager.partiallyUpdateAppWidget(id, remoteViews)
+      }
+    }
   }
 
   /**
@@ -202,43 +299,100 @@ object MediaWidgetRenderer {
     return progressLevel(position, state.durationMs, PROGRESS_MAX)
   }
 
+  /**
+   * Current state with the playback position advanced to "now". Rendering a snapshot received
+   * seconds ago must use the live position so the Chronometer base and progress bar do not jump
+   * backwards when a re-sync/confirmation pass renders an older state snapshot.
+   */
+  private fun renderState(): NowPlayingState {
+    val state = currentState
+    if (!state.isPlaying) return state
+    val elapsed = (SystemClock.elapsedRealtime() - stateReceivedAtMs).coerceAtLeast(0L)
+    val live = livePositionMs(state, elapsed)
+    return if (live == state.positionMs) state else state.copy(positionMs = live)
+  }
+
   private fun ensureTicker(app: Context) {
     val state = currentState
-    val shouldTick =
-      state.hasSession && state.isPlaying && state.durationMs > 0L && widgetIds(app).isNotEmpty()
+    val hasWidgets = widgetIds(app).isNotEmpty()
+    val screenInteractive = isInteractive(app)
+    val shouldTick = shouldTickWidgetProgress(
+      screenInteractive = screenInteractive,
+      hasSession = state.hasSession,
+      isPlaying = state.isPlaying,
+      durationMs = state.durationMs,
+      hasWidgets = hasWidgets,
+    )
     if (!shouldTick) {
       tickerJob?.cancel()
       tickerJob = null
-      return
-    }
-    if (tickerJob?.isActive == true) return
-    tickerJob = scope.launch {
-      while (isActive) {
-        delay(TICK_MS)
-        val ctx = appContext ?: return@launch
-        val ids = widgetIds(ctx)
-        val latest = currentState
-        if (ids.isEmpty() || !latest.hasSession || !latest.isPlaying || latest.durationMs <= 0L) {
-          return@launch
-        }
-        val elapsed = (SystemClock.elapsedRealtime() - stateReceivedAtMs).coerceAtLeast(0L)
-        val position = livePositionMs(latest, elapsed)
-        val progress = progressLevel(position, latest.durationMs, PROGRESS_MAX)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-          val partial = RemoteViews(ctx.packageName, R.layout.media_widget_root)
-          partial.setProgressBar(R.id.progress_bar, PROGRESS_MAX, progress, false)
-          AppWidgetManager.getInstance(ctx).partiallyUpdateAppWidget(ids, partial)
-        } else {
-          val manager = AppWidgetManager.getInstance(ctx)
-          ids.forEach { id ->
+    } else if (tickerJob?.isActive != true) {
+      tickerJob = scope.launch {
+        var ticks = 0
+        while (isActive) {
+          delay(TICK_MS)
+          val ctx = appContext ?: return@launch
+          if (!isInteractive(ctx)) return@launch
+          val ids = widgetIds(ctx)
+          val latest = currentState
+          if (ids.isEmpty() || !latest.hasSession || !latest.isPlaying || latest.durationMs <= 0L) {
+            return@launch
+          }
+          ticks++
+          if (ticks % CONTENT_RESYNC_TICKS == 0) {
+            // Self-heal: a launcher that was not showing/binding the widget can drop partial
+            // updates while the home screen is hidden. Re-apply full content in place every few
+            // seconds while playing, reusing the existing ticker (no extra wakeups).
+            syncLatestState()
+            renderAll(ctx, ids, full = false)
+            continue
+          }
+          val elapsed = (SystemClock.elapsedRealtime() - stateReceivedAtMs).coerceAtLeast(0L)
+          val position = livePositionMs(latest, elapsed)
+          val progress = progressLevel(position, latest.durationMs, PROGRESS_MAX)
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val partial = RemoteViews(ctx.packageName, R.layout.media_widget_root)
-            partial.setImageViewBitmap(
-              R.id.progress_img,
-              buildProgressBitmap(progress, resolvePalette(ctx, id)),
-            )
-            manager.partiallyUpdateAppWidget(id, partial)
+            partial.setProgressBar(R.id.progress_bar, PROGRESS_MAX, progress, false)
+            AppWidgetManager.getInstance(ctx).partiallyUpdateAppWidget(ids, partial)
+          } else {
+            val manager = AppWidgetManager.getInstance(ctx)
+            ids.forEach { id ->
+              val partial = RemoteViews(ctx.packageName, R.layout.media_widget_root)
+              partial.setImageViewBitmap(
+                R.id.progress_img,
+                buildProgressBitmap(progress, resolvePalette(ctx, id)),
+              )
+              manager.partiallyUpdateAppWidget(id, partial)
+            }
           }
         }
+      }
+    }
+
+    // While paused/idle (the progress ticker is off), keep a slow in-place content self-heal
+    // running while the screen is on and our own UI is not in front. This covers returning to the
+    // home screen from another app via gesture navigation, which sends no home-key broadcast.
+    // It stops while the screen is off or our app is foreground, so it adds no background wakeups.
+    val shouldIdleResync = screenInteractive && !appInForeground && hasWidgets && !shouldTick
+    if (!shouldIdleResync) {
+      idleResyncJob?.cancel()
+      idleResyncJob = null
+      return
+    }
+    if (idleResyncJob?.isActive == true) return
+    idleResyncJob = scope.launch {
+      while (isActive) {
+        delay(IDLE_RESYNC_MS)
+        val ctx = appContext ?: return@launch
+        if (!isInteractive(ctx) || appInForeground) return@launch
+        val ids = widgetIds(ctx)
+        if (ids.isEmpty()) return@launch
+        val latest = currentState
+        if (shouldTickWidgetProgress(true, latest.hasSession, latest.isPlaying, latest.durationMs, true)) {
+          return@launch
+        }
+        syncLatestState()
+        renderAll(ctx, ids, full = false)
       }
     }
   }
@@ -246,6 +400,11 @@ object MediaWidgetRenderer {
   private fun widgetIds(app: Context): IntArray =
     AppWidgetManager.getInstance(app)
       .getAppWidgetIds(ComponentName(app, MediaWidgetReceiver::class.java))
+
+  private fun isInteractive(app: Context): Boolean {
+    val powerManager = app.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
+    return powerManager.isInteractive
+  }
 
   /**
    * Builds a RemoteViews for the widget. With [includeButtonIntents] the button click listeners
