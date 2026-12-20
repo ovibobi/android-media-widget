@@ -61,6 +61,7 @@ Real widget captures from the phone showing a few style combinations — dark ca
   - ⚙️ [Current behavior and known limitations](docs/behavior.md)
   - 🛠️ [Development](docs/development.md)
   - 🔄 [CI and releases](docs/ci-and-releases.md)
+  - 📝 [Changelog](CHANGELOG.md)
 - 📂 [Other docs](#-other-docs)
 - 📄 [License](#-license)
 
@@ -111,7 +112,8 @@ without redrawing the rest of the widget.
 | 🏗️ [Architecture and media integration](docs/architecture.md) | How notification-listener access, session tracking, artwork and the playing-app badge, transport actions, classic `RemoteViews` partial updates, the palette/per-widget appearance store and the pin-widget flow work. |
 | ⚙️ [Current behavior and known limitations](docs/behavior.md) | Widget and app-shell states, appearance options, app-default vs per-widget looks, quick-add and HyperOS permission fallback, sizing, restart persistence, and known limitations. |
 | 🛠️ [Development](docs/development.md) | Project structure and file layout, toolchain versions, Gradle build / install / test commands, and the test suites. |
-| 🔄 [CI and releases](docs/ci-and-releases.md) | GitHub Actions workflow triggers, the build check and release jobs, release signing secrets, artifact attestation, and verifying a release. |
+| 🔄 [CI and releases](docs/ci-and-releases.md) | GitHub Actions workflow triggers, the build check and release jobs, release signing secrets, release notes, artifact attestation, and verifying a release. |
+| 📝 [Changelog](CHANGELOG.md) | Plain-language highlights of what's new in each release, newest first. |
 
 ## 📂 Other docs
 

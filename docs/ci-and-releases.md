@@ -13,8 +13,41 @@ tags `v*`, and manual dispatches:
   `media-widget-<tag>.apk.attestation.json`.
 
 The release build does not rewrite `versionCode` / `versionName`; bump them in
-`app/build.gradle.kts` before tagging a new version. User-facing release notes live in
-`fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (e.g. `4.txt` for 1.3).
+`app/build.gradle.kts` before tagging a new version.
+
+## Release notes
+
+User-facing release notes are plain and non-technical:
+
+- **`CHANGELOG.md`** (repository root) holds the "What's new" highlights for every release,
+  newest first, with headings like `## [v1.3] - 2026-12-20`.
+- **`fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`** holds the short store
+  changelog (under 500 characters) shown by F-Droid and Google Play, e.g. `4.txt` for
+  versionCode 4 / v1.3.
+
+When a `v*` tag is pushed, the release job's **Prepare release notes** step extracts the
+matching `CHANGELOG.md` section (a tag like `v1.3` also matches `v1.3.0` and vice versa)
+and prepends it as `## What's new` to the GitHub Release body, above the existing
+APK/commit/signing/workflow links and the **Verify the download** / **Verify build
+provenance** sections. If no matching section exists, it falls back to the Fastlane
+changelog for the current `versionCode`; if that is missing too, the release is still
+published without a "What's new" section.
+
+When bumping a version, update all three together:
+
+1. `versionCode` / `versionName` in `app/build.gradle.kts`.
+2. A new `## [vX.Y] - YYYY-MM-DD` section at the top of `CHANGELOG.md`, in plain language
+   without developer jargon.
+3. `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` with a short matching
+   summary.
+
+Technical and developer details stay in the commit history and pull requests. To add or
+fix release notes on an already-published release, edit the notes file (keeping the
+`## What's new` section and the verification footer produced by the workflow) and run:
+
+```sh
+gh release edit <tag> --repo ovibobi/android-media-widget --notes-file release-notes.md
+```
 
 ## Release signing
 
