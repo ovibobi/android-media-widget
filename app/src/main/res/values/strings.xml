@@ -85,7 +85,12 @@
     <string name="home_step_2">2. Tap Widgets and find Media Widget.</string>
     <string name="home_step_3">3. Drag the widget onto your home screen (or use the button below).</string>
     <string name="home_add_widget_button">Add widget to home screen</string>
-    <string name="home_add_widget_unsupported">This launcher does not offer the quick add button. Add the widget from the home screen\'s widget picker instead.</string>
+    <string name="home_add_widget_added">Widget added to your home screen</string>
+    <string name="home_pin_unavailable_title">Add the widget from your home screen</string>
+    <string name="home_pin_unavailable_body">The quick-add prompt did not open. You can still add Media Widget manually: long-press an empty area of the home screen, tap Widgets, then choose Media Widget.</string>
+    <string name="home_pin_permission_hint">On Xiaomi / HyperOS, allow \"Home screen shortcuts\" for this app under App info &#8594; Other permissions, then try the button again.</string>
+    <string name="home_pin_open_settings">Permissions</string>
+    <string name="home_pin_close">Close</string>
     <string name="home_appearance_title">Appearance</string>
     <string name="home_appearance_default_summary">Default: %1$s</string>
     <string name="home_appearance_note">Changes here are saved as your default &#8212; new widgets start with this look. Existing widgets keep their own look (long-press &#8594; Edit).</string>

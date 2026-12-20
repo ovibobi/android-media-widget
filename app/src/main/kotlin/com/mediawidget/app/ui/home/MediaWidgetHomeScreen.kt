@@ -1,12 +1,11 @@
 package com.mediawidget.app.ui.home
 
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Build
+import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -25,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,7 +73,8 @@ import com.mediawidget.app.ui.widget.MediaWidgetCard
 import com.mediawidget.app.ui.widget.WidgetCardActions
 import com.mediawidget.app.ui.widget.WidgetCardContent
 import com.mediawidget.app.ui.widget.WidgetCardStrings
-import com.mediawidget.app.widget.MediaWidgetReceiver
+import com.mediawidget.app.widget.WidgetPin
+import com.mediawidget.app.widget.WidgetPinOutcome
 import kotlinx.coroutines.delay
 
 /**
@@ -88,7 +90,22 @@ fun MediaWidgetHomeScreen(
   onOpenAppearance: () -> Unit = {},
 ) {
   val context = LocalContext.current
-  val canPinWidget = remember(context) { isPinWidgetSupported(context) }
+  var showPinHelp by remember { mutableStateOf(false) }
+  val addedMessage = stringResource(R.string.home_add_widget_added)
+  val onAddWidget: () -> Unit = {
+    if (!WidgetPin.isSupported(context)) {
+      showPinHelp = true
+    } else {
+      val started = WidgetPin.request(context) { outcome ->
+        when (outcome) {
+          WidgetPinOutcome.ADDED -> Toast.makeText(context, addedMessage, Toast.LENGTH_SHORT).show()
+          WidgetPinOutcome.REFUSED -> showPinHelp = true
+          WidgetPinOutcome.LAUNCHED_UI -> Unit
+        }
+      }
+      if (!started) showPinHelp = true
+    }
+  }
   val mediaState by MediaSessionRepository.state.collectAsState()
   val systemDark = isSystemInDarkTheme()
   val palette = remember(appearance, systemDark) {
@@ -134,11 +151,42 @@ fun MediaWidgetHomeScreen(
         onManageAccess = { openNotificationAccessSettings(context) },
       )
       AddWidgetCard(
-        canPinWidget = canPinWidget,
-        onAddWidget = { requestPinWidget(context) },
+        onAddWidget = onAddWidget,
       )
       Spacer(Modifier.height(4.dp))
     }
+  }
+
+  if (showPinHelp) {
+    AlertDialog(
+      onDismissRequest = { showPinHelp = false },
+      title = { Text(stringResource(R.string.home_pin_unavailable_title)) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text(stringResource(R.string.home_pin_unavailable_body))
+          Text(
+            text = stringResource(R.string.home_pin_permission_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            showPinHelp = false
+            openAppSettings(context)
+          },
+        ) {
+          Text(stringResource(R.string.home_pin_open_settings))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showPinHelp = false }) {
+          Text(stringResource(R.string.home_pin_close))
+        }
+      },
+    )
   }
 }
 
@@ -352,7 +400,7 @@ private fun NotificationAccessRow(enabled: Boolean, onManageAccess: () -> Unit) 
 }
 
 @Composable
-private fun AddWidgetCard(canPinWidget: Boolean, onAddWidget: () -> Unit) {
+private fun AddWidgetCard(onAddWidget: () -> Unit) {
   Card(
     modifier = Modifier
       .fillMaxWidth()
@@ -374,17 +422,11 @@ private fun AddWidgetCard(canPinWidget: Boolean, onAddWidget: () -> Unit) {
       Spacer(Modifier.height(4.dp))
       Button(
         onClick = onAddWidget,
-        enabled = canPinWidget,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+          .fillMaxWidth()
+          .testTag("home_add_widget_button"),
       ) {
         Text(stringResource(R.string.home_add_widget_button))
-      }
-      if (!canPinWidget) {
-        Text(
-          text = stringResource(R.string.home_add_widget_unsupported),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
       }
     }
   }
@@ -410,17 +452,28 @@ private fun openNotificationAccessSettings(context: Context) {
     }
 }
 
-/** True when the launcher supports the system pin-widget dialog (API 26+ and launcher opt-in). */
-private fun isPinWidgetSupported(context: Context): Boolean =
-  Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-    AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
-
-/** Asks the launcher to place the Media Widget on the home screen. */
-private fun requestPinWidget(context: Context) {
-  if (!isPinWidgetSupported(context)) return
-  val manager = AppWidgetManager.getInstance(context)
-  val provider = ComponentName(context, MediaWidgetReceiver::class.java)
-  manager.requestPinAppWidget(provider, null, null)
+private fun openAppSettings(context: Context) {
+  // Try Xiaomi/MIUI/HyperOS's permission editor first: it exposes the "Home screen shortcuts"
+  // special permission that requestPinAppWidget is gated on. Fall back to standard App info.
+  val miuiPermissions = Intent("miui.intent.action.APP_PERM_EDITOR").apply {
+    setClassName(
+      "com.miui.securitycenter",
+      "com.miui.permcenter.permissions.PermissionsEditorActivity",
+    )
+    putExtra("extra_pkgname", context.packageName)
+    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+  }
+  if (runCatching { context.startActivity(miuiPermissions) }.isSuccess) return
+  val details = Intent(
+    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+    Uri.parse("package:" + context.packageName),
+  ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+  runCatching { context.startActivity(details) }
+    .onFailure {
+      runCatching {
+        context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      }
+    }
 }
 
 @Preview(showBackground = true, showSystemUi = true)

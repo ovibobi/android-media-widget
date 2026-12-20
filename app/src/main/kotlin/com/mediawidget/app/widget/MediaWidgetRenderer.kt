@@ -52,6 +52,7 @@ object MediaWidgetRenderer {
   const val PROGRESS_MAX = 1000
   private const val TICK_MS = 1_000L
   private const val APPEARANCE_DEBOUNCE_MS = 80L
+  private const val APPEARANCE_CONFIRM_MS = 500L
   private const val PROGRESS_BITMAP_WIDTH = 256
   private const val PROGRESS_BITMAP_HEIGHT = 8
 
@@ -70,6 +71,7 @@ object MediaWidgetRenderer {
   private var stateReceivedAtMs: Long = 0L
   private var tickerJob: Job? = null
   private var appearanceJob: Job? = null
+  private var appearanceGeneration: Long = 0L
 
   /** Starts observing the media session repository and appearance store (idempotent). */
   fun start(context: Context) {
@@ -127,30 +129,48 @@ object MediaWidgetRenderer {
    */
   fun applyAppearanceNow(context: Context) {
     val app = context.applicationContext
+    appearanceGeneration++
     appearanceJob?.cancel()
     appearanceJob = null
-    applyAppearance(app, widgetIds(app))
+    applyAppearance(app, widgetIds(app), systemDarkOverride = null)
   }
 
-  /** System configuration changed (for example dark mode toggled): repaint with the new theme. */
-  fun onConfigurationChanged(context: Context) {
-    scheduleAppearanceApply(context.applicationContext)
+  /**
+   * System configuration changed (for example dark mode toggled): repaint every bound widget with
+   * its own palette using the new System theme.
+   *
+   * [systemDarkOverride] is supplied by `Application.onConfigurationChanged(newConfig)` from the
+   * authoritative new configuration. Callers that only observe the configuration broadcast pass
+   * `null`; the scheduled repaint then reads the application configuration and performs a second
+   * confirmation pass after it has settled, which covers the configuration-broadcast race where
+   * `resources.configuration.uiMode` still reports the old mode for a moment.
+   */
+  fun onConfigurationChanged(context: Context, systemDarkOverride: Boolean? = null) {
+    scheduleAppearanceApply(context.applicationContext, systemDarkOverride)
   }
 
-  private fun scheduleAppearanceApply(app: Context) {
+  private fun scheduleAppearanceApply(app: Context, systemDarkOverride: Boolean?) {
+    val generation = ++appearanceGeneration
     appearanceJob?.cancel()
     appearanceJob = scope.launch {
       delay(APPEARANCE_DEBOUNCE_MS)
-      applyAppearance(app, widgetIds(app))
+      if (generation != appearanceGeneration) return@launch
+      applyAppearance(app, widgetIds(app), systemDarkOverride)
+      // Confirmation pass: a launcher may drop the first partial update while it is transitioning
+      // (and a broadcast-only trigger may have read a stale uiMode at the first pass). Re-applying
+      // the idempotent palette update once more guarantees the widget lands in the new theme.
+      delay(APPEARANCE_CONFIRM_MS)
+      if (generation != appearanceGeneration) return@launch
+      applyAppearance(app, widgetIds(app), systemDarkOverride)
     }
   }
 
-  private fun applyAppearance(app: Context, ids: IntArray) {
+  private fun applyAppearance(app: Context, ids: IntArray, systemDarkOverride: Boolean?) {
     if (ids.isEmpty()) return
     val sdkInt = Build.VERSION.SDK_INT
     val manager = AppWidgetManager.getInstance(app)
     ids.forEach { id ->
-      val palette = resolvePalette(app, id)
+      val palette = resolvePalette(app, id, systemDarkOverride)
       val partial = RemoteViews(app.packageName, R.layout.media_widget_root)
       RemoteViewsPalette.apply(partial, palette, sdkInt)
       if (sdkInt < Build.VERSION_CODES.S) {
@@ -163,11 +183,15 @@ object MediaWidgetRenderer {
     }
   }
 
-  private fun resolvePalette(app: Context, appWidgetId: Int): WidgetPalette =
+  private fun resolvePalette(
+    app: Context,
+    appWidgetId: Int,
+    systemDarkOverride: Boolean? = null,
+  ): WidgetPalette =
     AppearancePalette.resolveForWidget(
       state = AppearanceStore.get(app).state.value,
       appWidgetId = appWidgetId,
-      systemDark = isSystemDark(app),
+      systemDark = systemDarkOverride ?: isSystemDark(app),
     )
 
   private fun currentProgressLevel(): Int {

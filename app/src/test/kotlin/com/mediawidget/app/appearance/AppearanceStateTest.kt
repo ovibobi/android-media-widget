@@ -244,6 +244,42 @@ class AppearanceStateTest {
       appearanceSummary(defaults.copy(theme = AppearanceTheme.LIGHT, accentPreset = 99), systemDark = true),
     )
   }
+
+  @Test
+  fun systemThemeWidgetsFlipWithSystemDarkWhileExplicitWidgetsStayPut() {
+    val state = AppearanceState(
+      appDefault = WidgetAppearance.DEFAULTS,
+      widgets = mapOf(
+        1 to WidgetAppearance.DEFAULTS, // System / Soft / Auto / Auto / Violet
+        2 to WidgetAppearance.DEFAULTS.copy(theme = AppearanceTheme.LIGHT, accentPreset = 0),
+        3 to WidgetAppearance.DEFAULTS.copy(theme = AppearanceTheme.DARK, accentPreset = 0),
+      ),
+    )
+
+    val systemLight = AppearancePalette.resolveForWidget(state, 1, systemDark = false)
+    val systemDark = AppearancePalette.resolveForWidget(state, 1, systemDark = true)
+    assertEquals(AppearanceTheme.LIGHT, systemLight.resolvedTheme)
+    assertEquals(AppearanceTheme.DARK, systemDark.resolvedTheme)
+    assertEquals("#F4F4F8", rgbToHex(systemLight.cardArgb))
+    assertEquals("#14141B", rgbToHex(systemDark.cardArgb))
+    assertEquals("#16161D", rgbToHex(systemLight.titleArgb))
+    assertEquals("#F5F5FA", rgbToHex(systemDark.titleArgb))
+    assertEquals(31, alphaOf(systemLight.controlBgArgb))
+    assertEquals(0x0016161D, systemLight.controlBgArgb and 0x00FFFFFF)
+    assertEquals(0x00F5F5FA, systemDark.controlBgArgb and 0x00FFFFFF)
+    assertEquals(41, alphaOf(systemLight.trackArgb))
+    assertEquals(0x00F5F5FA, systemDark.trackArgb and 0x00FFFFFF)
+    assertEquals(AppearancePalette.WHITE_ARGB, systemDark.onAccentArgb)
+    assertNotEquals(rgbToHex(systemLight.secondaryArgb), rgbToHex(systemDark.secondaryArgb))
+
+    // Explicit Light / Dark widgets ignore the device System setting.
+    val lightOnDark = AppearancePalette.resolveForWidget(state, 2, systemDark = true)
+    val lightOnLight = AppearancePalette.resolveForWidget(state, 2, systemDark = false)
+    assertEquals(lightOnLight, lightOnDark)
+    val darkOnLight = AppearancePalette.resolveForWidget(state, 3, systemDark = false)
+    val darkOnDark = AppearancePalette.resolveForWidget(state, 3, systemDark = true)
+    assertEquals(darkOnDark, darkOnLight)
+  }
 }
 
 private object AppWidgetManagerIds {

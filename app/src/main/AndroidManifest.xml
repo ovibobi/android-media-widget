@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!--
+        Lets launchers that gate the pin-widget flow on the launcher shortcut permission (notably
+        Xiaomi/HyperOS "Home screen shortcuts") grant/accept requestPinAppWidget().
+    -->
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
+
     <!-- Needed to resolve the launch activity of the player that owns the active media session. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Xiaomi/MIUI/HyperOS permission editor (Home screen shortcuts helper fallback). -->
+        <package android:name="com.miui.securitycenter" />
     </queries>
 
     <application
@@ -55,6 +63,11 @@
         <!-- Receives the widget buttons' PendingIntent broadcasts (previous / play-pause / next). -->
         <receiver
             android:name=".widget.MediaWidgetActionReceiver"
+            android:exported="false" />
+
+        <!-- Success callback for requestPinAppWidget(): seeds and renders the newly pinned widget. -->
+        <receiver
+            android:name=".widget.WidgetPinReceiver"
             android:exported="false" />
 
         <!--
