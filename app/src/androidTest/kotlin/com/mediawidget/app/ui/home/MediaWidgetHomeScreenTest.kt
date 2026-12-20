@@ -22,4 +22,11 @@ class MediaWidgetHomeScreenTest {
     composeTestRule.onNodeWithText("Your media controls, on the home screen").assertExists()
     composeTestRule.onNodeWithText("Add the widget to your home screen").assertExists()
   }
+
+  @Test
+  fun realWidgetPreview_andAppearanceAndNotificationRows_areShown() {
+    composeTestRule.onNodeWithText("YOUR WIDGET", substring = true).assertExists()
+    composeTestRule.onNodeWithText("Appearance").assertExists()
+    composeTestRule.onNodeWithText("Notification access").assertExists()
+  }
 }

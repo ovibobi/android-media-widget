@@ -9,6 +9,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.mediawidget.app.appearance.AppearanceStore
 import com.mediawidget.app.media.MediaSessionRepository
@@ -18,10 +20,12 @@ import com.mediawidget.app.ui.theme.MediaWidgetTheme
 
 /**
  * Launcher configuration activity (`android:configure` + `reconfigurable`) shared by the
- * add-widget flow and long-press reconfigure. Works on a draft: Done commits the global appearance
- * and repaints all widgets (returning RESULT_OK with the widget id), while Cancel/back discards
- * the draft and returns RESULT_CANCELED (so the launcher removes a freshly added widget and an
- * existing widget keeps its old appearance).
+ * add-widget flow and long-press reconfigure. Works on a draft pre-filled from this widget's own
+ * stored appearance when it has one, otherwise from the app default (which also covers brand-new
+ * widgets before Done). Done saves this widget's own appearance and repaints only this widget
+ * (returning RESULT_OK with the widget id); "Use app default" copies the current app default into
+ * the draft; Cancel/back discards the draft and returns RESULT_CANCELED (so the launcher removes a
+ * freshly added widget and an existing widget keeps its old appearance).
  */
 class WidgetConfigActivity : ComponentActivity() {
   private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
@@ -40,16 +44,18 @@ class WidgetConfigActivity : ComponentActivity() {
     }
     enableEdgeToEdge()
     val store = AppearanceStore.get(this)
+    val initial = store.appearanceFor(appWidgetId)
     MediaSessionRepository.ensureStarted(applicationContext)
     setContent {
       MediaWidgetTheme {
+        val state by store.state.collectAsState()
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
           AppearanceScreen(
-            initial = store.appearance.value,
+            initial = initial,
+            appDefault = state.appDefault,
             entry = AppearanceEntry.CONFIG,
             onDone = { finalAppearance ->
-              store.write(finalAppearance)
-              MediaWidgetRenderer.applyAppearanceNow(applicationContext)
+              store.writeWidget(appWidgetId, finalAppearance)
               MediaWidgetRenderer.updateWidget(applicationContext, appWidgetId)
               setResult(
                 RESULT_OK,

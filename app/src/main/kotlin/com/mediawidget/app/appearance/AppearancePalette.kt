@@ -128,6 +128,16 @@ object AppearancePalette {
       accentName = accentName,
     )
   }
+
+  /**
+   * Resolves the palette for a specific widget id from the app-default + per-widget [state]:
+   * uses that widget's own entry when present, else the app default.
+   */
+  fun resolveForWidget(
+    state: AppearanceState,
+    appWidgetId: Int,
+    systemDark: Boolean,
+  ): WidgetPalette = resolve(state.appearanceFor(appWidgetId), systemDark)
 }
 
 // ---------------------------------------------------------------------------------------------

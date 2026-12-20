@@ -4,7 +4,6 @@ package com.mediawidget.app.ui.appearance
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -35,7 +34,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -54,13 +52,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -85,12 +82,14 @@ import com.mediawidget.app.appearance.ContrastLevel
 import com.mediawidget.app.appearance.WidgetAppearance
 import com.mediawidget.app.appearance.WidgetPalette
 import com.mediawidget.app.appearance.hslColorInt
-import com.mediawidget.app.appearance.onAccentColorFor
 import com.mediawidget.app.appearance.rgbToHex
 import com.mediawidget.app.media.MediaSessionRepository
 import com.mediawidget.app.media.NowPlayingState
 import com.mediawidget.app.media.formatClockTime
 import com.mediawidget.app.media.progressFraction
+import com.mediawidget.app.ui.widget.MediaWidgetCard
+import com.mediawidget.app.ui.widget.WidgetCardContent
+import com.mediawidget.app.ui.widget.WidgetCardStrings
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -105,8 +104,9 @@ private data class PreviewMedia(
   val total: String,
   val progress: Float,
   val isPlaying: Boolean,
-  val artwork: androidx.compose.ui.graphics.ImageBitmap?,
-  val showSampleArt: Boolean,
+  val artwork: ImageBitmap?,
+  val appBadge: ImageBitmap?,
+  val sampleArt: Boolean,
 )
 
 private val AppearanceSaver: Saver<WidgetAppearance, Any> = listSaver(
@@ -145,26 +145,28 @@ private val AppearanceSaver: Saver<WidgetAppearance, Any> = listSaver(
 )
 
 /**
- * Shared Appearance screen used by the in-app entry and both launcher configure flows.
+ * Shared Appearance screen for the app default ([AppearanceEntry.IN_APP]) and per-widget config
+ * ([AppearanceEntry.CONFIG]).
  *
- * Layout contract: fixed/sticky live 4x1 widget preview under the app bar and a scrollable options
- * column beneath it (Theme -> Background -> Text color -> Accent color). Custom sliders are only
- * composed while their section's Custom option is selected; hidden values stay in [draft].
+ * Layout: compact app bar, fixed/sticky live 4x1 widget preview under it, and a scrollable options
+ * column (Theme + inline Color intensity -> Background -> Text color -> Accent color). No verbose
+ * helper paragraphs/banners/footers; custom sliders only exist while their Custom option is active.
  *
- * - [AppearanceEntry.IN_APP]: changes are applied live via [onChanged] (auto-saved); Reset restores
- *   defaults via [onReset].
- * - [AppearanceEntry.CONFIG]: draft-until-Done; [onDone] commits, [onCancel] discards.
+ * - [AppearanceEntry.IN_APP]: edits auto-save the app default via [onChanged]; Reset restores app
+ *   defaults via [onReset]. Existing placed widgets are not repainted (the caller preserves them).
+ * - [AppearanceEntry.CONFIG]: draft-until-Done; "Use app default" copies [appDefault] into the draft;
+ *   [onDone] saves this widget's own appearance, [onCancel] discards (and cancels placement).
  */
 @Composable
 fun AppearanceScreen(
   initial: WidgetAppearance,
   entry: AppearanceEntry,
+  appDefault: WidgetAppearance = WidgetAppearance.DEFAULTS,
   onChanged: (WidgetAppearance) -> Unit = {},
   onReset: () -> Unit = {},
   onDone: (WidgetAppearance) -> Unit = {},
   onCancel: () -> Unit = {},
   onBack: () -> Unit = {},
-  onCommit: () -> Unit = {},
 ) {
   var draft by rememberSaveable(stateSaver = AppearanceSaver) {
     mutableStateOf(initial.sanitized())
@@ -187,6 +189,9 @@ fun AppearanceScreen(
       onReset()
     }
   }
+  val useAppDefault: () -> Unit = {
+    draft = appDefault.sanitized()
+  }
 
   BackHandler {
     if (entry == AppearanceEntry.CONFIG) {
@@ -200,7 +205,25 @@ fun AppearanceScreen(
     modifier = Modifier.fillMaxSize(),
     topBar = {
       TopAppBar(
-        title = { Text(stringResource(R.string.appearance_title)) },
+        title = {
+          Text(
+            text = stringResource(
+              if (entry == AppearanceEntry.CONFIG) {
+                R.string.appearance_config_title
+              } else {
+                R.string.appearance_title
+              },
+            ),
+            style = if (entry == AppearanceEntry.CONFIG) {
+              MaterialTheme.typography.titleMedium
+            } else {
+              MaterialTheme.typography.titleLarge
+            },
+            fontWeight = if (entry == AppearanceEntry.CONFIG) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        },
         navigationIcon = {
           if (entry == AppearanceEntry.CONFIG) {
             IconButton(onClick = onCancel) {
@@ -220,11 +243,35 @@ fun AppearanceScreen(
         },
         actions = {
           if (entry == AppearanceEntry.CONFIG) {
-            TextButton(onClick = { onDone(draft.sanitized()) }) {
-              Text(stringResource(R.string.appearance_done))
+            TextButton(
+              onClick = useAppDefault,
+              contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+              modifier = Modifier.testTag("use_app_default_button"),
+            ) {
+              Text(
+                text = stringResource(R.string.appearance_use_app_default),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+              )
+            }
+            TextButton(
+              onClick = { onDone(draft.sanitized()) },
+              contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+              modifier = Modifier.testTag("config_done_button"),
+            ) {
+              Text(
+                text = stringResource(R.string.appearance_done),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+              )
             }
           } else {
-            TextButton(onClick = resetToDefaults) {
+            TextButton(
+              onClick = resetToDefaults,
+              modifier = Modifier.testTag("appearance_reset_button"),
+            ) {
               Text(stringResource(R.string.appearance_reset))
             }
           }
@@ -238,25 +285,24 @@ fun AppearanceScreen(
         .padding(innerPadding),
     ) {
       // FIXED preview header: never scrolls, stays visible while the options column scrolls.
-      WidgetPreviewHeader(palette = palette, appearance = draft, media = media)
+      WidgetPreviewHeader(palette = palette, media = media, entry = entry)
       HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-      // SCROLLABLE options column (remaining height only).
+      // SCROLLABLE compact options column (remaining height only).
       Column(
         modifier = Modifier
           .weight(1f)
           .fillMaxWidth()
           .verticalScroll(rememberScrollState())
-          .padding(horizontal = 16.dp, vertical = 12.dp),
+          .padding(horizontal = 16.dp),
       ) {
         ThemeSection(draft = draft, onUpdate = update)
         SectionDivider()
-        BackgroundSection(draft = draft, onUpdate = update, onCommit = onCommit)
+        BackgroundSection(draft = draft, onUpdate = update)
         SectionDivider()
-        TextColorSection(draft = draft, palette = palette, onUpdate = update, onCommit = onCommit)
+        TextColorSection(draft = draft, palette = palette, onUpdate = update)
         SectionDivider()
-        AccentSection(draft = draft, palette = palette, onUpdate = update, onCommit = onCommit)
-        Spacer(Modifier.height(12.dp))
-        OptionsFooter(entry = entry, onReset = resetToDefaults)
+        AccentSection(draft = draft, palette = palette, onUpdate = update)
+        Spacer(Modifier.height(16.dp))
       }
     }
   }
@@ -289,7 +335,8 @@ private fun rememberPreviewMedia(state: NowPlayingState): PreviewMedia {
         progress = progressFraction(state.positionMs, durationMs) ?: 0f,
         isPlaying = state.isPlaying,
         artwork = state.artwork?.asImageBitmap(),
-        showSampleArt = false,
+        appBadge = state.appBadge?.asImageBitmap(),
+        sampleArt = false,
       )
     } else {
       PreviewMedia(
@@ -300,7 +347,8 @@ private fun rememberPreviewMedia(state: NowPlayingState): PreviewMedia {
         progress = 0.32f,
         isPlaying = true,
         artwork = null,
-        showSampleArt = true,
+        appBadge = null,
+        sampleArt = true,
       )
     }
   }
@@ -313,8 +361,8 @@ private fun rememberPreviewMedia(state: NowPlayingState): PreviewMedia {
 @Composable
 private fun WidgetPreviewHeader(
   palette: WidgetPalette,
-  appearance: WidgetAppearance,
   media: PreviewMedia,
+  entry: AppearanceEntry,
 ) {
   val previewDescription = stringResource(R.string.appearance_preview_description)
   val wallpaperBrush = remember {
@@ -339,36 +387,21 @@ private fun WidgetPreviewHeader(
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-          modifier = Modifier
-            .size(6.dp)
-            .clip(CircleShape)
-            .background(Color(0xFF4ADE80)),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-          text = stringResource(R.string.appearance_live_preview).uppercase(),
-          style = MaterialTheme.typography.labelSmall,
-          fontWeight = FontWeight.Bold,
-          letterSpacing = 1.sp,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-      val resolvedLabel = stringResource(
-        if (palette.resolvedTheme == AppearanceTheme.DARK) {
-          R.string.appearance_theme_dark
-        } else {
-          R.string.appearance_theme_light
-        },
-      )
-      val caption = if (appearance.theme == AppearanceTheme.SYSTEM) {
-        stringResource(R.string.appearance_preview_caption_system, resolvedLabel)
-      } else {
-        stringResource(R.string.appearance_preview_caption, resolvedLabel)
-      }
       Text(
-        text = caption,
+        text = stringResource(R.string.appearance_preview).uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Text(
+        text = stringResource(
+          if (entry == AppearanceEntry.CONFIG) {
+            R.string.appearance_preview_meta_widget
+          } else {
+            R.string.appearance_preview_meta_default
+          },
+        ),
         style = MaterialTheme.typography.labelSmall,
         fontFamily = FontFamily.Monospace,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -379,254 +412,46 @@ private fun WidgetPreviewHeader(
         .fillMaxWidth()
         .clip(RoundedCornerShape(20.dp))
         .background(wallpaperBrush)
-        .padding(12.dp),
+        .padding(horizontal = 10.dp, vertical = 12.dp),
     ) {
-      PreviewWidgetCard(
+      MediaWidgetCard(
         palette = palette,
-        media = media,
-        description = previewDescription,
+        content = WidgetCardContent.NowPlaying(
+          title = media.title,
+          artist = media.artist,
+          elapsed = media.elapsed,
+          total = media.total,
+          progress = media.progress,
+          isPlaying = media.isPlaying,
+          artwork = media.artwork,
+          appBadge = media.appBadge,
+          showSampleArt = media.sampleArt,
+          showSampleBadge = media.sampleArt,
+        ),
+        strings = WidgetCardStrings(previewDescription = previewDescription),
+        tag = "appearance_preview",
       )
     }
   }
 }
 
-@Composable
-private fun PreviewWidgetCard(
-  palette: WidgetPalette,
-  media: PreviewMedia,
-  description: String,
-) {
-  Row(
-    modifier = Modifier
-      .fillMaxWidth()
-      .height(84.dp)
-      .clip(RoundedCornerShape(22.dp))
-      .background(Color(palette.cardArgb))
-      .testTag("appearance_preview")
-      .semantics { contentDescription = description },
-  ) {
-    // Full-bleed artwork tile with rounded left corners.
-    Box(
-      modifier = Modifier
-        .width(84.dp)
-        .fillMaxHeight()
-        .clip(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)),
-    ) {
-      when {
-        media.artwork != null -> Image(
-          bitmap = media.artwork,
-          contentDescription = null,
-          contentScale = ContentScale.Crop,
-          modifier = Modifier.fillMaxSize(),
-        )
-        media.showSampleArt -> Box(
-          modifier = Modifier
-            .fillMaxSize()
-            .background(
-              Brush.linearGradient(
-                listOf(Color(0xFFFF5E62), Color(0xFFFF8A5C), Color(0xFF7C5CFF)),
-              ),
-            ),
-        )
-        else -> Box(
-          modifier = Modifier
-            .fillMaxSize()
-            .background(Color(palette.artPlaceholderArgb)),
-        )
-      }
-      if (media.artwork == null) {
-        Icon(
-          painter = painterResource(R.drawable.ic_music_note),
-          contentDescription = null,
-          tint = Color(palette.secondaryArgb),
-          modifier = Modifier
-            .align(Alignment.Center)
-            .size(26.dp),
-        )
-      }
-      // Playing-app badge hint.
-      Box(
-        modifier = Modifier
-          .align(Alignment.BottomEnd)
-          .padding(5.dp)
-          .size(18.dp)
-          .clip(CircleShape)
-          .background(Color(0x94101016)),
-        contentAlignment = Alignment.Center,
-      ) {
-        Icon(
-          painter = painterResource(R.drawable.ic_music_note),
-          contentDescription = null,
-          tint = Color.White,
-          modifier = Modifier.size(10.dp),
-        )
-      }
-    }
-
-    Column(
-      modifier = Modifier
-        .weight(1f)
-        .fillMaxHeight()
-        .padding(start = 11.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-      verticalArrangement = Arrangement.Center,
-    ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column(modifier = Modifier.weight(1f)) {
-          Text(
-            text = media.title,
-            color = Color(palette.titleArgb),
-            fontSize = 14.5.sp,
-            lineHeight = 16.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-          Text(
-            text = media.artist,
-            color = Color(palette.secondaryArgb),
-            fontSize = 11.sp,
-            lineHeight = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 2.dp),
-          )
-        }
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-          PreviewCircleButton(
-            background = Color(palette.controlBgArgb),
-            tint = Color(palette.titleArgb),
-            iconRes = R.drawable.ic_skip_previous,
-            size = 27.dp,
-            iconSize = 15.dp,
-          )
-          PreviewCircleButton(
-            background = Color(palette.accentArgb),
-            tint = Color(palette.onAccentArgb),
-            iconRes = if (media.isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
-            size = 31.dp,
-            iconSize = 16.dp,
-          )
-          PreviewCircleButton(
-            background = Color(palette.controlBgArgb),
-            tint = Color(palette.titleArgb),
-            iconRes = R.drawable.ic_skip_next,
-            size = 27.dp,
-            iconSize = 15.dp,
-          )
-        }
-      }
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(top = 4.dp),
-        horizontalArrangement = Arrangement.End,
-      ) {
-        Text(
-          text = media.elapsed,
-          color = Color(palette.secondaryArgb),
-          fontSize = 10.sp,
-          lineHeight = 11.sp,
-        )
-        Text(
-          text = media.total,
-          color = Color(palette.secondaryArgb),
-          fontSize = 10.sp,
-          lineHeight = 11.sp,
-        )
-      }
-      Box(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(top = 3.dp)
-          .height(4.dp)
-          .clip(RoundedCornerShape(2.dp))
-          .background(Color(palette.trackArgb)),
-      ) {
-        val progress = media.progress.coerceIn(0f, 1f)
-        if (progress > 0f) {
-          Box(
-            modifier = Modifier
-              .fillMaxWidth(progress)
-              .fillMaxHeight()
-              .background(Color(palette.accentArgb)),
-          )
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun PreviewCircleButton(
-  background: Color,
-  tint: Color,
-  iconRes: Int,
-  size: Dp,
-  iconSize: Dp,
-) {
-  // Clean solid circle, no ring/halo/border/glow.
-  Box(
-    modifier = Modifier
-      .size(size)
-      .clip(CircleShape)
-      .background(background),
-    contentAlignment = Alignment.Center,
-  ) {
-    Icon(
-      painter = painterResource(iconRes),
-      contentDescription = null,
-      tint = tint,
-      modifier = Modifier.size(iconSize),
-    )
-  }
-}
-
 // ---------------------------------------------------------------------------------------------
-// Sections
+// Compact sections
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun SectionHeader(title: String, step: String) {
-  Row(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.SpaceBetween,
-    verticalAlignment = Alignment.Bottom,
-  ) {
-    Text(
-      text = title,
-      style = MaterialTheme.typography.titleMedium,
-      fontWeight = FontWeight.SemiBold,
-    )
-    Text(
-      text = step,
-      style = MaterialTheme.typography.labelSmall,
-      fontFamily = FontFamily.Monospace,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-  }
-}
-
-@Composable
-private fun SectionHint(text: String) {
+private fun SectionTitle(title: String) {
   Text(
-    text = text,
-    style = MaterialTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    lineHeight = 16.sp,
+    text = title,
+    style = MaterialTheme.typography.titleSmall,
+    fontWeight = FontWeight.Bold,
   )
 }
 
 @Composable
 private fun SectionDivider() {
   HorizontalDivider(
-    modifier = Modifier.padding(vertical = 14.dp),
-    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
   )
 }
 
@@ -638,20 +463,23 @@ private fun <T> SegmentedOptions(
   modifier: Modifier = Modifier.fillMaxWidth(),
   compact: Boolean = false,
 ) {
-  // Original design segmented switch: rounded surfaceVariant track with a padded selected pill in
-  // the surface color (dark pill + light label in dark mode, light pill + dark label in light
-  // mode) and muted unselected labels. Compact variant matches the design's smaller intensity row.
-  val trackShape = RoundedCornerShape(if (compact) 10.dp else 12.dp)
-  val pillShape = RoundedCornerShape(if (compact) 8.dp else 9.dp)
-  val trackPadding = if (compact) 2.dp else 3.dp
-  val itemGap = if (compact) 2.dp else 3.dp
+  // Owner selector reference / latest mock: rounded dark-navy track, near-black selected pill with
+  // bold white label and muted grey labels. Light theme uses the equivalent Material tokens
+  // (surfaceVariant track, surface pill, onSurface selected text, onSurfaceVariant muted labels).
+  val dark = isSystemInDarkTheme()
+  val trackColor = if (dark) Color(0xFF242B3A) else MaterialTheme.colorScheme.surfaceVariant
+  val pillColor = if (dark) Color(0xFF0D1017) else MaterialTheme.colorScheme.surface
+  val selectedText = if (dark) Color.White else MaterialTheme.colorScheme.onSurface
+  val unselectedText = if (dark) Color(0xFFAAB2C4) else MaterialTheme.colorScheme.onSurfaceVariant
+  val trackShape = RoundedCornerShape(10.dp)
+  val pillShape = RoundedCornerShape(7.dp)
   Row(
     modifier = modifier
       .clip(trackShape)
-      .background(MaterialTheme.colorScheme.surfaceVariant)
+      .background(trackColor)
       .selectableGroup()
-      .padding(trackPadding),
-    horizontalArrangement = Arrangement.spacedBy(itemGap),
+      .padding(if (compact) 2.dp else 3.dp),
+    horizontalArrangement = Arrangement.spacedBy(2.dp),
   ) {
     options.forEach { (value, label) ->
       val isSelected = value == selected
@@ -659,9 +487,7 @@ private fun <T> SegmentedOptions(
         modifier = Modifier
           .weight(1f)
           .clip(pillShape)
-          .background(
-            if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
-          )
+          .background(if (isSelected) pillColor else Color.Transparent)
           .selectable(
             selected = isSelected,
             onClick = { onSelect(value) },
@@ -669,7 +495,7 @@ private fun <T> SegmentedOptions(
           )
           .semantics { contentDescription = label }
           .padding(
-            horizontal = if (compact) 8.dp else 6.dp,
+            horizontal = if (compact) 8.dp else 4.dp,
             vertical = if (compact) 6.dp else 8.dp,
           ),
         contentAlignment = Alignment.Center,
@@ -678,17 +504,10 @@ private fun <T> SegmentedOptions(
           text = label,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
-          style = if (compact) {
-            MaterialTheme.typography.bodySmall
-          } else {
-            MaterialTheme.typography.bodyMedium
-          },
-          fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-          color = if (isSelected) {
-            MaterialTheme.colorScheme.onSurface
-          } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-          },
+          fontSize = if (compact) 11.5.sp else 12.sp,
+          lineHeight = if (compact) 14.sp else 15.sp,
+          fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+          color = if (isSelected) selectedText else unselectedText,
         )
       }
     }
@@ -700,9 +519,11 @@ private fun ThemeSection(
   draft: WidgetAppearance,
   onUpdate: (WidgetAppearance) -> Unit,
 ) {
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    SectionHeader(stringResource(R.string.appearance_section_theme), "01")
-    SectionHint(stringResource(R.string.appearance_theme_hint))
+  Column(
+    modifier = Modifier.padding(vertical = 13.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    SectionTitle(stringResource(R.string.appearance_section_theme))
     SegmentedOptions(
       options = listOf(
         AppearanceTheme.SYSTEM to stringResource(R.string.appearance_theme_system),
@@ -713,24 +534,19 @@ private fun ThemeSection(
       onSelect = { onUpdate(draft.copy(theme = it)) },
       modifier = Modifier.fillMaxWidth().testTag("theme_segmented"),
     )
-    Spacer(Modifier.height(2.dp))
     Row(
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(top = 2.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Column(modifier = Modifier.weight(1f)) {
-        Text(
-          text = stringResource(R.string.appearance_intensity_label),
-          style = MaterialTheme.typography.bodyMedium,
-          fontWeight = FontWeight.Medium,
-        )
-        Text(
-          text = stringResource(R.string.appearance_intensity_caption),
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
+      Text(
+        text = stringResource(R.string.appearance_intensity_label),
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.weight(1f),
+      )
       SegmentedOptions(
         options = listOf(
           AppearanceIntensity.SOFT to stringResource(R.string.appearance_intensity_soft),
@@ -738,19 +554,10 @@ private fun ThemeSection(
         ),
         selected = draft.intensity,
         onSelect = { onUpdate(draft.copy(intensity = it)) },
-        modifier = Modifier.width(140.dp).testTag("intensity_segmented"),
+        modifier = Modifier.width(150.dp).testTag("intensity_segmented"),
         compact = true,
       )
     }
-    SectionHint(
-      stringResource(
-        if (draft.intensity == AppearanceIntensity.VIVID) {
-          R.string.appearance_intensity_hint_vivid
-        } else {
-          R.string.appearance_intensity_hint_soft
-        },
-      ),
-    )
   }
 }
 
@@ -758,21 +565,14 @@ private fun ThemeSection(
 private fun BackgroundSection(
   draft: WidgetAppearance,
   onUpdate: (WidgetAppearance) -> Unit,
-  onCommit: () -> Unit,
 ) {
   val saturation = WidgetAppearance.saturationFor(draft.intensity)
   val saturationPercent = (saturation.background * 100).roundToInt()
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    SectionHeader(stringResource(R.string.appearance_section_background), "02")
-    SectionHint(
-      stringResource(
-        if (draft.backgroundMode == ColorMode.CUSTOM) {
-          R.string.appearance_bg_hint_custom
-        } else {
-          R.string.appearance_bg_hint_auto
-        },
-      ),
-    )
+  Column(
+    modifier = Modifier.padding(vertical = 13.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    SectionTitle(stringResource(R.string.appearance_section_background))
     SegmentedOptions(
       options = listOf(
         ColorMode.AUTO to stringResource(R.string.appearance_bg_auto),
@@ -790,9 +590,9 @@ private fun BackgroundSection(
       )
       Column(
         modifier = Modifier
-          .padding(top = 4.dp)
+          .padding(top = 3.dp)
           .testTag("background_custom_panel"),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         GradientSliderRow(
           label = stringResource(R.string.appearance_slider_hue),
@@ -800,12 +600,8 @@ private fun BackgroundSection(
           value = draft.backgroundHue,
           max = 360,
           readout = stringResource(R.string.appearance_value_degrees, draft.backgroundHue),
-          description = stringResource(
-            R.string.appearance_slider_description_hue,
-            draft.backgroundHue,
-          ),
+          description = stringResource(R.string.appearance_slider_description_hue, draft.backgroundHue),
           onValueChange = { onUpdate(draft.copy(backgroundHue = it)) },
-          onValueChangeFinished = onCommit,
           track = { GradientTrack(hueBrush(saturationPercent)) },
         )
         GradientSliderRow(
@@ -819,7 +615,6 @@ private fun BackgroundSection(
             draft.backgroundLightness,
           ),
           onValueChange = { onUpdate(draft.copy(backgroundLightness = it)) },
-          onValueChangeFinished = onCommit,
           track = { GradientTrack(lightnessBrush(draft.backgroundHue, saturationPercent)) },
         )
         GradientSliderRow(
@@ -833,7 +628,6 @@ private fun BackgroundSection(
             draft.backgroundOpacity,
           ),
           onValueChange = { onUpdate(draft.copy(backgroundOpacity = it)) },
-          onValueChangeFinished = onCommit,
           track = { OpacityTrack(rawBg) },
         )
       }
@@ -846,21 +640,14 @@ private fun TextColorSection(
   draft: WidgetAppearance,
   palette: WidgetPalette,
   onUpdate: (WidgetAppearance) -> Unit,
-  onCommit: () -> Unit,
 ) {
   val saturation = WidgetAppearance.saturationFor(draft.intensity)
   val saturationPercent = (saturation.text * 100).roundToInt()
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    SectionHeader(stringResource(R.string.appearance_section_text), "03")
-    SectionHint(
-      stringResource(
-        if (draft.textMode == ColorMode.CUSTOM) {
-          R.string.appearance_text_hint_custom
-        } else {
-          R.string.appearance_text_hint_auto
-        },
-      ),
-    )
+  Column(
+    modifier = Modifier.padding(vertical = 13.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    SectionTitle(stringResource(R.string.appearance_section_text))
     SegmentedOptions(
       options = listOf(
         ColorMode.AUTO to stringResource(R.string.appearance_text_auto),
@@ -873,9 +660,9 @@ private fun TextColorSection(
     if (draft.textMode == ColorMode.CUSTOM) {
       Column(
         modifier = Modifier
-          .padding(top = 4.dp)
+          .padding(top = 3.dp)
           .testTag("text_custom_panel"),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         GradientSliderRow(
           label = stringResource(R.string.appearance_slider_hue),
@@ -885,7 +672,6 @@ private fun TextColorSection(
           readout = stringResource(R.string.appearance_value_degrees, draft.textHue),
           description = stringResource(R.string.appearance_slider_description_hue, draft.textHue),
           onValueChange = { onUpdate(draft.copy(textHue = it)) },
-          onValueChangeFinished = onCommit,
           track = { GradientTrack(hueBrush(saturationPercent)) },
         )
         GradientSliderRow(
@@ -899,12 +685,11 @@ private fun TextColorSection(
             draft.textLightness,
           ),
           onValueChange = { onUpdate(draft.copy(textLightness = it)) },
-          onValueChangeFinished = onCommit,
           track = { GradientTrack(lightnessBrush(draft.textHue, saturationPercent)) },
         )
-        ContrastStatusRow(palette)
+        // Compact warning only when below the 4.5:1 threshold; no verbose "passes AA" helper.
         if (palette.contrastLevel != ContrastLevel.GOOD) {
-          ContrastGuardPanel(
+          ContrastWarningRow(
             palette = palette,
             onUseAutoText = { onUpdate(draft.copy(textMode = ColorMode.AUTO)) },
           )
@@ -919,91 +704,47 @@ private fun AccentSection(
   draft: WidgetAppearance,
   palette: WidgetPalette,
   onUpdate: (WidgetAppearance) -> Unit,
-  onCommit: () -> Unit,
 ) {
   val saturation = WidgetAppearance.saturationFor(draft.intensity)
   val saturationPercent = (saturation.accent * 100).roundToInt()
-  val customAccentArgb = hslColorInt(
-    draft.accentHue,
-    saturation.accent,
-    draft.accentLightness / 100.0,
-  )
   val customSelected = draft.accentPreset == WidgetAppearance.CUSTOM_ACCENT
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    SectionHeader(stringResource(R.string.appearance_section_accent), "04")
-    SectionHint(stringResource(R.string.appearance_accent_hint))
+  Column(
+    modifier = Modifier.padding(vertical = 13.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    SectionTitle(stringResource(R.string.appearance_section_accent))
     FlowRow(
       modifier = Modifier
         .fillMaxWidth()
-        .testTag("accent_swatches"),
-      horizontalArrangement = Arrangement.spacedBy(0.dp),
+        .testTag("accent_swatches")
+        .selectableGroup(),
+      horizontalArrangement = Arrangement.spacedBy(2.dp),
       verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
       WidgetAppearance.ACCENT_PRESETS.forEachIndexed { index, preset ->
-        val swatchColor = Color(preset.argbFor(draft.intensity))
         AccentSwatch(
           selected = draft.accentPreset == index,
-          description = stringResource(
-            R.string.appearance_accent_preset_description,
-            preset.name,
-          ),
+          description = stringResource(R.string.appearance_accent_preset_description, preset.name),
           onClick = { onUpdate(draft.copy(accentPreset = index)) },
         ) {
           Box(
             modifier = Modifier
-              .size(27.dp)
+              .size(26.dp)
               .clip(CircleShape)
-              .background(swatchColor),
+              .background(Color(preset.argbFor(draft.intensity))),
           )
         }
       }
-      AccentSwatch(
+      AccentCustomPill(
         selected = customSelected,
         description = stringResource(R.string.appearance_accent_custom_description),
         onClick = { onUpdate(draft.copy(accentPreset = WidgetAppearance.CUSTOM_ACCENT)) },
-      ) {
-        Box(
-          modifier = Modifier
-            .size(27.dp)
-            .clip(CircleShape)
-            .background(Color(customAccentArgb)),
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(
-            painter = painterResource(R.drawable.ic_sliders),
-            contentDescription = null,
-            tint = Color(onAccentColorFor(customAccentArgb)),
-            modifier = Modifier.size(14.dp),
-          )
-        }
-      }
-    }
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Text(
-        text = if (customSelected) {
-          stringResource(R.string.appearance_accent_custom)
-        } else {
-          palette.accentName
-        },
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Text(
-        text = rgbToHex(palette.accentArgb),
-        style = MaterialTheme.typography.labelSmall,
-        fontFamily = FontFamily.Monospace,
-        color = MaterialTheme.colorScheme.onSurface,
       )
     }
     if (customSelected) {
-      val isDark = isSystemInDarkTheme()
       Column(
         modifier = Modifier
-          .padding(top = 4.dp)
+          .padding(top = 3.dp)
           .testTag("accent_custom_panel"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
@@ -1015,7 +756,6 @@ private fun AccentSection(
           readout = stringResource(R.string.appearance_value_degrees, draft.accentHue),
           description = stringResource(R.string.appearance_slider_description_hue, draft.accentHue),
           onValueChange = { onUpdate(draft.copy(accentHue = it)) },
-          onValueChangeFinished = onCommit,
           track = { GradientTrack(hueBrush(saturationPercent)) },
         )
         GradientSliderRow(
@@ -1029,7 +769,6 @@ private fun AccentSection(
             draft.accentLightness,
           ),
           onValueChange = { onUpdate(draft.copy(accentLightness = it)) },
-          onValueChangeFinished = onCommit,
           track = { GradientTrack(lightnessBrush(draft.accentHue, saturationPercent)) },
         )
         if (palette.accentNote) {
@@ -1039,7 +778,7 @@ private fun AccentSection(
               formatRatio(palette.accentContrast),
             ),
             style = MaterialTheme.typography.bodySmall,
-            color = warnColor(isDark),
+            color = warnColor(isSystemInDarkTheme()),
           )
         }
       }
@@ -1057,14 +796,14 @@ private fun AccentSwatch(
   val ringColor = MaterialTheme.colorScheme.onSurface
   Box(
     modifier = Modifier
-      .size(48.dp)
+      .size(40.dp)
       .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
       .semantics { contentDescription = description },
     contentAlignment = Alignment.Center,
   ) {
     Box(
       modifier = Modifier
-        .size(36.dp)
+        .size(34.dp)
         .then(
           if (selected) {
             Modifier.border(2.dp, ringColor, CircleShape)
@@ -1080,123 +819,95 @@ private fun AccentSwatch(
 }
 
 @Composable
-private fun ContrastStatusRow(palette: WidgetPalette) {
-  val isDark = isSystemInDarkTheme()
-  val ratioText = formatRatio(palette.textContrast)
-  val statusColor = when (palette.contrastLevel) {
-    ContrastLevel.GOOD -> goodColor(isDark)
-    ContrastLevel.WARN -> warnColor(isDark)
-    ContrastLevel.LOW -> badColor(isDark)
+private fun AccentCustomPill(
+  selected: Boolean,
+  description: String,
+  onClick: () -> Unit,
+) {
+  val pillShape = RoundedCornerShape(50)
+  val borderColor = if (selected) {
+    MaterialTheme.colorScheme.onSurface
+  } else {
+    MaterialTheme.colorScheme.outlineVariant
   }
-  val statusText = when (palette.contrastLevel) {
-    ContrastLevel.GOOD -> stringResource(R.string.appearance_text_status_good, ratioText)
-    ContrastLevel.WARN -> stringResource(R.string.appearance_text_status_warn, ratioText)
-    ContrastLevel.LOW -> stringResource(R.string.appearance_text_status_low, ratioText)
-  }
-  Row(
-    verticalAlignment = Alignment.CenterVertically,
+  Box(
     modifier = Modifier
-      .fillMaxWidth()
-      .semantics { liveRegion = LiveRegionMode.Polite },
+      .height(40.dp)
+      .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+      .semantics { contentDescription = description },
+    contentAlignment = Alignment.Center,
   ) {
     Box(
       modifier = Modifier
-        .size(8.dp)
-        .clip(CircleShape)
-        .background(statusColor),
-    )
-    Spacer(Modifier.width(8.dp))
-    Text(
-      text = statusText,
-      style = MaterialTheme.typography.bodySmall,
-      color = statusColor,
-    )
+        .height(30.dp)
+        .clip(pillShape)
+        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+        .border(if (selected) 2.dp else 1.dp, borderColor, pillShape)
+        .padding(horizontal = 11.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Text(
+        text = stringResource(R.string.appearance_accent_custom),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+        color = if (selected) {
+          MaterialTheme.colorScheme.onSurface
+        } else {
+          MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        maxLines = 1,
+      )
+    }
   }
 }
 
 @Composable
-private fun ContrastGuardPanel(
+private fun ContrastWarningRow(
   palette: WidgetPalette,
   onUseAutoText: () -> Unit,
 ) {
   val isDark = isSystemInDarkTheme()
   val isLow = palette.contrastLevel == ContrastLevel.LOW
-  val guardColor = if (isLow) badColor(isDark) else warnColor(isDark)
+  val color = if (isLow) badColor(isDark) else warnColor(isDark)
   val ratioText = formatRatio(palette.textContrast)
   val title = stringResource(
     if (isLow) R.string.appearance_guard_very_low_title else R.string.appearance_guard_low_title,
     ratioText,
   )
-  val body = stringResource(
-    if (isLow) R.string.appearance_guard_very_low_body else R.string.appearance_guard_low_body,
-  )
-  val shape = RoundedCornerShape(12.dp)
-  Column(
+  val shape = RoundedCornerShape(10.dp)
+  Row(
     modifier = Modifier
       .fillMaxWidth()
+      .testTag("contrast_guard")
       .clip(shape)
-      .background(guardColor.copy(alpha = 0.12f))
-      .border(1.dp, guardColor.copy(alpha = 0.45f), shape)
-      .padding(horizontal = 12.dp, vertical = 10.dp),
-    verticalArrangement = Arrangement.spacedBy(4.dp),
+      .background(color.copy(alpha = 0.14f))
+      .border(1.dp, color.copy(alpha = 0.45f), shape)
+      .padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 2.dp)
+      .semantics { liveRegion = LiveRegionMode.Polite },
+    verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(
       text = title,
-      style = MaterialTheme.typography.bodyMedium,
-      fontWeight = FontWeight.SemiBold,
-      color = guardColor,
-    )
-    Text(
-      text = body,
       style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurface,
+      fontWeight = FontWeight.SemiBold,
+      color = color,
+      modifier = Modifier.weight(1f),
     )
     TextButton(
       onClick = onUseAutoText,
       contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
     ) {
-      Text(stringResource(R.string.appearance_use_auto_text))
+      Text(
+        text = stringResource(R.string.appearance_use_auto_text),
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold,
+      )
     }
-  }
-}
-
-@Composable
-private fun OptionsFooter(
-  entry: AppearanceEntry,
-  onReset: () -> Unit,
-) {
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    if (entry == AppearanceEntry.CONFIG) {
-      OutlinedButton(
-        onClick = onReset,
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        Text(stringResource(R.string.appearance_reset_to_defaults))
-      }
-    }
-    Text(
-      text = stringResource(R.string.appearance_footer_offline),
-      style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    val tipShape = RoundedCornerShape(12.dp)
-    Text(
-      text = stringResource(R.string.appearance_footer_tip),
-      style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier
-        .fillMaxWidth()
-        .clip(tipShape)
-        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
-        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), tipShape)
-        .padding(horizontal = 12.dp, vertical = 10.dp),
-    )
-    Spacer(Modifier.height(24.dp))
   }
 }
 
 // ---------------------------------------------------------------------------------------------
-// Sliders and gradient tracks
+// Compact sliders and gradient tracks
 // ---------------------------------------------------------------------------------------------
 
 @Composable
@@ -1208,33 +919,34 @@ private fun GradientSliderRow(
   readout: String,
   description: String,
   onValueChange: (Int) -> Unit,
-  onValueChangeFinished: () -> Unit,
   track: @Composable () -> Unit,
 ) {
   Column(modifier = Modifier.fillMaxWidth()) {
     Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(top = 4.dp),
+      modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Text(text = label, style = MaterialTheme.typography.bodyMedium)
+      Text(
+        text = label,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
       Text(
         text = readout,
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelSmall,
         fontFamily = FontFamily.Monospace,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
       )
     }
     Slider(
       value = value.toFloat(),
       onValueChange = { onValueChange(it.roundToInt().coerceIn(0, max)) },
-      onValueChangeFinished = onValueChangeFinished,
       valueRange = 0f..max.toFloat(),
       modifier = Modifier
         .fillMaxWidth()
-        .heightIn(min = 42.dp)
+        .heightIn(min = 36.dp)
         .semantics {
           contentDescription = accessibilityLabel
           stateDescription = description
@@ -1249,7 +961,7 @@ private fun GradientSliderRow(
       thumb = {
         Box(
           modifier = Modifier
-            .size(20.dp)
+            .size(18.dp)
             .clip(CircleShape)
             .background(Color.White)
             .border(1.dp, Color.Black.copy(alpha = 0.18f), CircleShape),
@@ -1265,8 +977,8 @@ private fun GradientTrack(brush: Brush) {
   Canvas(
     modifier = Modifier
       .fillMaxWidth()
-      .height(10.dp)
-      .clip(RoundedCornerShape(5.dp)),
+      .height(8.dp)
+      .clip(RoundedCornerShape(4.dp)),
   ) {
     drawRect(brush = brush)
   }
@@ -1279,8 +991,8 @@ private fun OpacityTrack(rgbArgb: Int) {
   Canvas(
     modifier = Modifier
       .fillMaxWidth()
-      .height(10.dp)
-      .clip(RoundedCornerShape(5.dp)),
+      .height(8.dp)
+      .clip(RoundedCornerShape(4.dp)),
   ) {
     val cell = 5.dp.toPx()
     drawRect(Color(0xFF1A202C))
@@ -1325,9 +1037,6 @@ private fun lightnessBrush(hue: Int, saturationPercent: Int): Brush {
 
 private fun formatRatio(ratio: Double): String =
   String.format(Locale.US, "%.1f", ratio) + ":1"
-
-private fun goodColor(isDark: Boolean): Color =
-  if (isDark) Color(0xFF8ADFA0) else Color(0xFF1B7F3B)
 
 private fun warnColor(isDark: Boolean): Color =
   if (isDark) Color(0xFFF4C98C) else Color(0xFF9A5B00)

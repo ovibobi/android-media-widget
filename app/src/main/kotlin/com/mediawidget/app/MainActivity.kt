@@ -1,5 +1,8 @@
 package com.mediawidget.app
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,7 +23,7 @@ import com.mediawidget.app.ui.appearance.AppearanceEntry
 import com.mediawidget.app.ui.appearance.AppearanceScreen
 import com.mediawidget.app.ui.home.MediaWidgetHomeScreen
 import com.mediawidget.app.ui.theme.MediaWidgetTheme
-import com.mediawidget.app.widget.MediaWidgetRenderer
+import com.mediawidget.app.widget.MediaWidgetReceiver
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,23 +34,25 @@ class MainActivity : ComponentActivity() {
       MediaWidgetTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
           val store = remember { AppearanceStore.get(applicationContext) }
-          val appearance by store.appearance.collectAsState()
+          val state by store.state.collectAsState()
           var showAppearance by rememberSaveable { mutableStateOf(false) }
           if (showAppearance) {
             AppearanceScreen(
-              initial = appearance,
+              initial = state.appDefault,
               entry = AppearanceEntry.IN_APP,
-              onChanged = { store.write(it) },
+              onChanged = { updated ->
+                // App default edits never repaint existing widgets; unseeded placed widgets are
+                // first given a copy of the previous default so they keep their current look.
+                store.updateAppDefault(updated, boundWidgetIds(applicationContext))
+              },
               onReset = {
-                store.reset()
-                MediaWidgetRenderer.applyAppearanceNow(applicationContext)
+                store.resetAppDefault(boundWidgetIds(applicationContext))
               },
               onBack = { showAppearance = false },
-              onCommit = { MediaWidgetRenderer.applyAppearanceNow(applicationContext) },
             )
           } else {
             MediaWidgetHomeScreen(
-              appearance = appearance,
+              appearance = state.appDefault,
               onOpenAppearance = { showAppearance = true },
             )
           }
@@ -62,3 +67,8 @@ class MainActivity : ComponentActivity() {
     MediaSessionRepository.refresh(applicationContext)
   }
 }
+
+private fun boundWidgetIds(context: Context): List<Int> =
+  AppWidgetManager.getInstance(context)
+    .getAppWidgetIds(ComponentName(context, MediaWidgetReceiver::class.java))
+    .toList()

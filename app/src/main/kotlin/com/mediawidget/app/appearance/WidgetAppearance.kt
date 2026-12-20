@@ -45,7 +45,7 @@ data class AccentPreset(
 }
 
 /**
- * Global widget appearance model (MVP: one appearance shared by every widget instance).
+ * Widget appearance snapshot used for both the app default and per-widget entries.
  *
  * The defaults are the original widget look: System theme, Soft saturation, Auto background,
  * Auto text and the Violet accent preset.

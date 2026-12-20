@@ -15,8 +15,8 @@ import android.view.View
 import android.widget.RemoteViews
 import com.mediawidget.app.MainActivity
 import com.mediawidget.app.R
-import com.mediawidget.app.appearance.AppearancePalette
 import com.mediawidget.app.appearance.AppearanceStore
+import com.mediawidget.app.appearance.AppearancePalette
 import com.mediawidget.app.appearance.WidgetPalette
 import com.mediawidget.app.appearance.isSystemDark
 import com.mediawidget.app.media.MediaSessionRepository
@@ -82,24 +82,18 @@ object MediaWidgetRenderer {
         onStateChanged(app, state)
       }
     }
-    scope.launch {
-      var initial = true
-      AppearanceStore.get(app).appearance.collect {
-        if (initial) {
-          // The initial value is already applied by every full/partial widget render.
-          initial = false
-        } else {
-          scheduleAppearanceApply(app)
-        }
-      }
-    }
   }
 
   /** Full render of one widget: inflates the layout and applies the complete current state. */
   fun updateWidget(context: Context, appWidgetId: Int) {
     start(context)
     val app = context.applicationContext
-    val remoteViews = buildRemoteViews(app, currentState, includeButtonIntents = true)
+    val remoteViews = buildRemoteViews(
+      app = app,
+      state = currentState,
+      palette = resolvePalette(app, appWidgetId),
+      includeButtonIntents = true,
+    )
     AppWidgetManager.getInstance(app).updateAppWidget(appWidgetId, remoteViews)
     ensureTicker(app)
   }
@@ -109,22 +103,33 @@ object MediaWidgetRenderer {
     stateReceivedAtMs = SystemClock.elapsedRealtime()
     val ids = widgetIds(app)
     if (ids.isNotEmpty()) {
-      AppWidgetManager.getInstance(app)
-        .partiallyUpdateAppWidget(ids, buildRemoteViews(app, state, includeButtonIntents = false))
+      val manager = AppWidgetManager.getInstance(app)
+      ids.forEach { id ->
+        manager.partiallyUpdateAppWidget(
+          id,
+          buildRemoteViews(
+            app = app,
+            state = state,
+            palette = resolvePalette(app, id),
+            includeButtonIntents = false,
+          ),
+        )
+      }
     }
     ensureTicker(app)
   }
 
   /**
-   * Repaints the palette of every bound widget in place via a partial update. Called when the
-   * appearance changes, when Done is pressed in the config activity, or when system dark mode
-   * changes while the System theme is active.
+   * Repaints every bound widget in place using its own resolved appearance (per-widget entry or
+   * app default fallback). Called when system dark mode changes (System theme) and available for
+   * explicit full repaints; editing the app default never calls this, so existing widgets keep their
+   * own look. Per-widget Done calls [updateWidget] for that widget.
    */
   fun applyAppearanceNow(context: Context) {
     val app = context.applicationContext
     appearanceJob?.cancel()
     appearanceJob = null
-    applyAppearance(app)
+    applyAppearance(app, widgetIds(app))
   }
 
   /** System configuration changed (for example dark mode toggled): repaint with the new theme. */
@@ -136,29 +141,32 @@ object MediaWidgetRenderer {
     appearanceJob?.cancel()
     appearanceJob = scope.launch {
       delay(APPEARANCE_DEBOUNCE_MS)
-      applyAppearance(app)
+      applyAppearance(app, widgetIds(app))
     }
   }
 
-  private fun applyAppearance(app: Context) {
-    val ids = widgetIds(app)
+  private fun applyAppearance(app: Context, ids: IntArray) {
     if (ids.isEmpty()) return
-    val palette = resolvePalette(app)
     val sdkInt = Build.VERSION.SDK_INT
-    val partial = RemoteViews(app.packageName, R.layout.media_widget_root)
-    RemoteViewsPalette.apply(partial, palette, sdkInt)
-    if (sdkInt < Build.VERSION_CODES.S) {
-      partial.setImageViewBitmap(
-        R.id.progress_img,
-        buildProgressBitmap(currentProgressLevel(), palette),
-      )
+    val manager = AppWidgetManager.getInstance(app)
+    ids.forEach { id ->
+      val palette = resolvePalette(app, id)
+      val partial = RemoteViews(app.packageName, R.layout.media_widget_root)
+      RemoteViewsPalette.apply(partial, palette, sdkInt)
+      if (sdkInt < Build.VERSION_CODES.S) {
+        partial.setImageViewBitmap(
+          R.id.progress_img,
+          buildProgressBitmap(currentProgressLevel(), palette),
+        )
+      }
+      manager.partiallyUpdateAppWidget(id, partial)
     }
-    AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(ids, partial)
   }
 
-  private fun resolvePalette(app: Context): WidgetPalette =
-    AppearancePalette.resolve(
-      appearance = AppearanceStore.get(app).appearance.value,
+  private fun resolvePalette(app: Context, appWidgetId: Int): WidgetPalette =
+    AppearancePalette.resolveForWidget(
+      state = AppearanceStore.get(app).state.value,
+      appWidgetId = appWidgetId,
       systemDark = isSystemDark(app),
     )
 
@@ -192,16 +200,21 @@ object MediaWidgetRenderer {
         val elapsed = (SystemClock.elapsedRealtime() - stateReceivedAtMs).coerceAtLeast(0L)
         val position = livePositionMs(latest, elapsed)
         val progress = progressLevel(position, latest.durationMs, PROGRESS_MAX)
-        val partial = RemoteViews(ctx.packageName, R.layout.media_widget_root)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+          val partial = RemoteViews(ctx.packageName, R.layout.media_widget_root)
           partial.setProgressBar(R.id.progress_bar, PROGRESS_MAX, progress, false)
+          AppWidgetManager.getInstance(ctx).partiallyUpdateAppWidget(ids, partial)
         } else {
-          partial.setImageViewBitmap(
-            R.id.progress_img,
-            buildProgressBitmap(progress, resolvePalette(ctx)),
-          )
+          val manager = AppWidgetManager.getInstance(ctx)
+          ids.forEach { id ->
+            val partial = RemoteViews(ctx.packageName, R.layout.media_widget_root)
+            partial.setImageViewBitmap(
+              R.id.progress_img,
+              buildProgressBitmap(progress, resolvePalette(ctx, id)),
+            )
+            manager.partiallyUpdateAppWidget(id, partial)
+          }
         }
-        AppWidgetManager.getInstance(ctx).partiallyUpdateAppWidget(ids, partial)
       }
     }
   }
@@ -218,9 +231,9 @@ object MediaWidgetRenderer {
   private fun buildRemoteViews(
     app: Context,
     state: NowPlayingState,
+    palette: WidgetPalette,
     includeButtonIntents: Boolean,
   ): RemoteViews {
-    val palette = resolvePalette(app)
     val sdkInt = Build.VERSION.SDK_INT
     val rv = RemoteViews(app.packageName, R.layout.media_widget_root)
     val hasContent = state.listenerEnabled && state.hasSession
