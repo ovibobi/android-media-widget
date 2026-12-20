@@ -5,6 +5,11 @@ changes you can see in a release; technical details stay in the commit history a
 requests, and each GitHub Release includes the APK, checksum and download verification
 details below its "What's new" section.
 
+## [v1.3.1] - 2026-12-20
+
+- **Widget updates reliably when you come back to the home screen:** after switching to another app or unlocking your phone, the widget now shows the current track, play/pause state and progress without needing to tap one of its buttons.
+- **Stays in sync while you are away:** track changes and playback changes made from the notification shade or another app appear as soon as you return, and the progress bar and time keep advancing on their own while the widget is visible.
+
 ## [v1.3] - 2026-12-20
 
 - **New look options:** Light / Dark theme, soft or vivid colours, custom background with opacity, custom text and accent colours.

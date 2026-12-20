@@ -76,8 +76,12 @@
   toggle while the app process is alive; widgets explicitly set to Light or Dark stay fixed.
 - **Persistence/restarts**: the renderer starts in `Application.onCreate`; a fresh process
   re-applies the current media session state to each bound widget using its own appearance (or
-  the app default) with a partial update. The app default and per-widget appearance entries are
-  stored in `SharedPreferences`.
+  the app default), in place with a partial update plus two delayed confirmation passes (or a full
+  update when the widget cannot be visible). Returning to the home screen (screen on, unlock,
+  home key, our app going to the background) refreshes the media session repository and re-syncs
+  every bound widget in place; screen-off performs an invisible full update and pauses the
+  progress ticker until wake. The app default and per-widget appearance entries are stored in
+  `SharedPreferences`.
 
 ## Known limitations / next steps
 
@@ -100,3 +104,9 @@
 6. **System theme after force-stop** — Android does not deliver configuration-change broadcasts to
    manifest receivers, so System-themed widgets repaint via the running app process. If the
    process was force-stopped, the next media event or app open repaints with the current theme.
+7. **Widget re-sync while the process is killed** — screen/wake/home broadcasts are dynamic
+   receivers (Android does not deliver them to manifest receivers since API 26), so they work while
+   the app process is alive, which the bound notification listener normally keeps it. If HyperOS
+   force-stops or hard-freezes the process, the next media event, widget button broadcast, app
+   open or notification-listener reconnect re-syncs it; gesture-navigation home returns are covered
+   by the low-frequency in-place self-heal timer.
