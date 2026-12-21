@@ -5,6 +5,11 @@ changes you can see in a release; technical details stay in the commit history a
 requests, and each GitHub Release includes the APK, checksum and download verification
 details below its "What's new" section.
 
+## [v1.3.4] - 2026-12-21
+
+- **More variety when randomising:** the **Randomise appearance** button now picks from the full range of background colours, accent colours and text colours — including more mid-tones and subtle looks — for a wider mix of styles each time you tap it. Background opacity stays within a readable 88–100% range.
+- **Still easy to read:** every random look is still contrast-checked automatically, so text stays clearly readable.
+
 ## [v1.3.3] - 2026-12-21
 
 - **New look, instantly:** a **Randomise appearance** button in Appearance (and per-widget edit) rolls a fresh complete style in one tap — always a custom background and custom accent colour, with a random theme, intensity and text colour.

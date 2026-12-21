@@ -36,24 +36,25 @@ data class AppearanceReadability(
 /**
  * Pure-Kotlin "Randomise appearance" roll: generates a fresh complete look that is always a custom
  * background AND a custom accent, then rejects candidates that fail the readability checks and
- * retries with an injectable [Random] so results are deterministic for tests.
+ * retries with an injectable [Random] so results are deterministic for tests. Every randomised
+ * numeric field is drawn uniformly from its full slider domain (hue 0..359, lightness 0..100),
+ * except background opacity, which deliberately stays in the readable 88..100 % range. There are no
+ * other pre-restricted safe bands or polarity-based forcing. Readability filtering happens only by
+ * rejecting unreadable candidates after the draw.
  *
  * Readability is validated against the existing palette/contrast resolver over both worst-case
  * backdrops (black and white) composited with the custom background opacity, and again against the
  * actual dark/light card anchors so the app's contrast warning/accent note never appears.
  */
 object AppearanceRandomiser {
-  const val MAX_CANDIDATE_ATTEMPTS = 80
-  const val MAX_FALLBACK_ATTEMPTS = 120
+  const val MAX_CANDIDATE_ATTEMPTS = 500
+  const val MAX_FALLBACK_ATTEMPTS = 500
   const val CUSTOM_TEXT_PROBABILITY = 0.45
 
-  val DARK_BACKGROUND_LIGHTNESS = 6..26
-  val LIGHT_BACKGROUND_LIGHTNESS = 74..94
-  val BACKGROUND_OPACITY = 88..100
-  val DARK_TEXT_LIGHTNESS = 84..96
-  val LIGHT_TEXT_LIGHTNESS = 4..15
-  val DARK_ACCENT_LIGHTNESS = 54..74
-  val LIGHT_ACCENT_LIGHTNESS = 26..46
+  /** Full slider/domain ranges; background opacity stays in the readable 88..100 % range. */
+  val HUE_RANGE = 0..359
+  val LIGHTNESS_RANGE = 0..100
+  val OPACITY_RANGE = 88..100
 
   private val WORST_CASE_BACKDROPS = intArrayOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt())
 
@@ -120,7 +121,9 @@ object AppearanceRandomiser {
     }
 
     repeat(fallbackAttempts.coerceAtLeast(0)) {
-      val safe = generateSafeCandidate(random)
+      // Fallback attempts use the same uniform full-range draw (no pre-biased safer bands);
+      // readability rejection is still the only filter. The fixed looks below are last resort.
+      val safe = generateCandidate(random)
       if (signature(safe) != previousSignature && isAcceptable(safe)) {
         return safe
       }
@@ -195,48 +198,31 @@ object AppearanceRandomiser {
     }
   }
 
-  private fun generateCandidate(random: Random): WidgetAppearance {
+  /** Exposed internally so tests can verify the raw pre-validation sampling domains. */
+  internal fun generateCandidate(random: Random): WidgetAppearance {
     val theme = AppearanceTheme.entries[random.nextInt(AppearanceTheme.entries.size)]
     val intensity = AppearanceIntensity.entries[random.nextInt(AppearanceIntensity.entries.size)]
 
     // Randomise ALWAYS picks a custom background colour and a custom accent colour.
-    val backgroundHue = random.nextInt(360)
-    val backgroundLightness = if (random.nextBoolean()) {
-      random.nextIntIn(DARK_BACKGROUND_LIGHTNESS)
-    } else {
-      random.nextIntIn(LIGHT_BACKGROUND_LIGHTNESS)
-    }
-    val backgroundOpacity = random.nextIntIn(BACKGROUND_OPACITY)
-
-    val saturation = WidgetAppearance.saturationFor(intensity)
-    val backgroundIsLight = backgroundLightness > 50
-    val backgroundLuminance = luminance(
-      hslColorInt(backgroundHue, saturation.background, backgroundLightness / 100.0),
-    )
+    val backgroundHue = random.nextIntIn(HUE_RANGE)
+    val backgroundLightness = random.nextIntIn(LIGHTNESS_RANGE)
+    val backgroundOpacity = random.nextIntIn(OPACITY_RANGE)
 
     val textMode: ColorMode
     val textHue: Int
     val textLightness: Int
     if (random.nextDouble() < CUSTOM_TEXT_PROBABILITY) {
       textMode = ColorMode.CUSTOM
-      textHue = random.nextInt(360)
-      textLightness = if (autoTextIsLightForLuminance(backgroundLuminance)) {
-        random.nextIntIn(DARK_TEXT_LIGHTNESS)
-      } else {
-        random.nextIntIn(LIGHT_TEXT_LIGHTNESS)
-      }
+      textHue = random.nextIntIn(HUE_RANGE)
+      textLightness = random.nextIntIn(LIGHTNESS_RANGE)
     } else {
       textMode = ColorMode.AUTO
-      textHue = random.nextInt(360)
+      textHue = random.nextIntIn(HUE_RANGE)
       textLightness = WidgetAppearance.DEFAULTS.textLightness
     }
 
-    val accentHue = random.nextInt(360)
-    val accentLightness = if (backgroundIsLight) {
-      random.nextIntIn(LIGHT_ACCENT_LIGHTNESS)
-    } else {
-      random.nextIntIn(DARK_ACCENT_LIGHTNESS)
-    }
+    val accentHue = random.nextIntIn(HUE_RANGE)
+    val accentLightness = random.nextIntIn(LIGHTNESS_RANGE)
 
     return WidgetAppearance(
       intensity = intensity,
@@ -248,39 +234,6 @@ object AppearanceRandomiser {
       textMode = textMode,
       textHue = textHue,
       textLightness = textLightness,
-      accentPreset = WidgetAppearance.CUSTOM_ACCENT,
-      accentHue = accentHue,
-      accentLightness = accentLightness,
-    ).sanitized()
-  }
-
-  private fun generateSafeCandidate(random: Random): WidgetAppearance {
-    val theme = if (random.nextBoolean()) AppearanceTheme.DARK else AppearanceTheme.LIGHT
-    val intensity = AppearanceIntensity.entries[random.nextInt(AppearanceIntensity.entries.size)]
-    val backgroundHue = random.nextInt(360)
-    val backgroundLightness = if (random.nextBoolean()) {
-      random.nextIntIn(DARK_BACKGROUND_LIGHTNESS)
-    } else {
-      random.nextIntIn(LIGHT_BACKGROUND_LIGHTNESS)
-    }
-    val backgroundOpacity = random.nextIntIn(BACKGROUND_OPACITY)
-    val backgroundIsLight = backgroundLightness > 50
-    val accentHue = random.nextInt(360)
-    val accentLightness = if (backgroundIsLight) {
-      random.nextIntIn(LIGHT_ACCENT_LIGHTNESS)
-    } else {
-      random.nextIntIn(DARK_ACCENT_LIGHTNESS)
-    }
-    return WidgetAppearance(
-      intensity = intensity,
-      theme = theme,
-      backgroundMode = ColorMode.CUSTOM,
-      backgroundHue = backgroundHue,
-      backgroundLightness = backgroundLightness,
-      backgroundOpacity = backgroundOpacity,
-      textMode = ColorMode.AUTO,
-      textHue = WidgetAppearance.DEFAULTS.textHue,
-      textLightness = WidgetAppearance.DEFAULTS.textLightness,
       accentPreset = WidgetAppearance.CUSTOM_ACCENT,
       accentHue = accentHue,
       accentLightness = accentLightness,

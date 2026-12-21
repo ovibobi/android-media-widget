@@ -28,21 +28,31 @@
     - **Randomise appearance**: a full-width tonal shuffle button fixed directly under the sticky
       preview (same placement on the main Appearance screen and per-widget config) rolls a complete
       new look: uniform Theme (System/Light/Dark) and Color intensity (Soft/Vivid), **always Custom
-      Background** (random hue 0–359°, lightness in the dark ≈6–26 % or light ≈74–94 % range,
-      opacity 88–100 %) and **always Custom Accent** (random hue, brighter ≈54–74 % lightness on
-      dark backgrounds or deeper ≈26–46 % on light ones), plus Text color Custom on ~45 % of rolls
-      (tinted near-white or near-black) and Auto otherwise.
+      Background** (uniform hue 0–359°, lightness 0–100 %, opacity in the readable 88–100 % range)
+      and **always Custom Accent** (uniform hue 0–359°, lightness 0–100 %), plus Text color Custom
+      on ~45 % of draws (hue 0–359°, lightness 0–100 % when Custom) and Auto otherwise (Auto values
+      unchanged). Background lightness, accent, text and hue fields are sampled uniformly from their
+      full slider domains with no pre-restricted safe bands or polarity-based forcing; only
+      background opacity keeps its 88–100 % restriction, and readability validation is the only
+      other filter.
       Candidates are checked with the existing palette/contrast resolver against the custom
-      background composited over both black and white worst-case backdrops; only looks with title,
-      secondary (artist/clock) and control text ≥ 4.5:1, accent ≥ 3:1 and auto-ink play/pause glyph
-      ≥ 3:1 are accepted (retrying up to ~80 times, then falling back to a readable always-custom
-      look), so randomise never triggers the contrast warning or accent note. It avoids repeating
-      the current visible look immediately, updates the preview/controls/swatches/sliders (Background
-      and Accent always in Custom mode), shows a brief toast such as
-      `Randomised · Light · Vivid · Custom accent`, and repeated taps reroll. On the main screen it
-      randomises the saved app default like any manual edit (existing widgets keep their look, new
-      widgets inherit it); in per-widget config it changes only the draft (Done saves, Cancel
-      discards). Reset still restores the existing defaults (System / Soft / Auto / Auto / Violet).
+      background composited over both black and white worst-case backdrops and the normal dark/light
+      anchors; only looks with title, secondary (artist/clock) and control text ≥ 4.5:1, accent ≥ 3:1
+      and auto-ink play/pause glyph ≥ 3:1 are accepted (retrying up to 500 candidate attempts plus
+      500 fallback draws using the same ranges, then a fixed readable always-custom look as last
+      resort), so
+      randomise never triggers the contrast warning or accent note. Combinations that cannot be
+      guaranteed readable are filtered out by this rejection step (for example muddy mid-tone
+      backgrounds with Auto text, or many low-contrast custom-text/custom-accent pairings), so the
+      output distribution is readability-filtered even though sampling spans the full ranges (with
+      opacity kept at 88–100 %). It avoids
+      repeating the current visible look immediately, updates the
+      preview/controls/swatches/sliders (Background and Accent always in Custom mode), shows a brief
+      toast such as `Randomised · Light · Vivid · Custom accent`, and repeated taps reroll. On the
+      main screen it randomises the saved app default like any manual edit (existing widgets keep
+      their look, new widgets inherit it); in per-widget config it changes only the draft (Done
+      saves, Cancel discards). Reset still restores the existing defaults (System / Soft / Auto /
+      Auto / Violet).
     - **Theme**: System / Light / Dark.
     - **Color intensity**: Soft / Vivid (overall saturation, with more saturated Vivid presets).
     - **Background**: Auto / Custom — Custom shows Hue (0–360°), Lightness (0–100%) and Opacity
