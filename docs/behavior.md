@@ -29,30 +29,25 @@
       preview (same placement on the main Appearance screen and per-widget config) rolls a complete
       new look: uniform Theme (System/Light/Dark) and Color intensity (Soft/Vivid), **always Custom
       Background** (uniform hue 0–359°, lightness 0–100 %, opacity in the readable 88–100 % range)
-      and **always Custom Accent** (uniform hue 0–359°, lightness 0–100 %), plus Text color Custom
-      on ~45 % of draws (hue 0–359°, lightness 0–100 % when Custom) and Auto otherwise (Auto values
-      unchanged). Background lightness, accent, text and hue fields are sampled uniformly from their
-      full slider domains with no pre-restricted safe bands or polarity-based forcing; only
-      background opacity keeps its 88–100 % restriction, and readability validation is the only
-      other filter.
-      Candidates are checked with the existing palette/contrast resolver against the custom
-      background composited over both black and white worst-case backdrops and the normal dark/light
-      anchors; only looks with title, secondary (artist/clock) and control text ≥ 4.5:1, accent ≥ 3:1
-      and auto-ink play/pause glyph ≥ 3:1 are accepted (retrying up to 500 candidate attempts plus
-      500 fallback draws using the same ranges, then a fixed readable always-custom look as last
-      resort), so
-      randomise never triggers the contrast warning or accent note. Combinations that cannot be
-      guaranteed readable are filtered out by this rejection step (for example muddy mid-tone
-      backgrounds with Auto text, or many low-contrast custom-text/custom-accent pairings), so the
-      output distribution is readability-filtered even though sampling spans the full ranges (with
-      opacity kept at 88–100 %). It avoids
-      repeating the current visible look immediately, updates the
-      preview/controls/swatches/sliders (Background and Accent always in Custom mode), shows a brief
-      toast such as `Randomised · Light · Vivid · Custom accent`, and repeated taps reroll. On the
-      main screen it randomises the saved app default like any manual edit (existing widgets keep
-      their look, new widgets inherit it); in per-widget config it changes only the draft (Done
-      saves, Cancel discards). Reset still restores the existing defaults (System / Soft / Auto /
-      Auto / Violet).
+      and **always Custom Accent** (uniform hue 0–359°, lightness 0–100 %). Background and accent
+      are drawn uniformly over their full ranges with no contrast rejection or polarity forcing;
+      only background opacity keeps its 88–100 % restriction. Text color is always Custom:
+      full-range hue 0–359° / lightness 0–100° draws are retried (only the text colour changes,
+      keeping the rolled background/accent/theme/intensity fixed, up to 50 attempts) until title,
+      secondary (artist/clock) and control text all clear the **2:1** contrast floor against the
+      custom background composited over black and white worst-case backdrops at the chosen opacity
+      and the normal dark/light anchors. If retries are exhausted, a fixed readable near-white or
+      near-black Custom text colour is used. The old strict ≥4.5 text / ≥3 accent / no-warning
+      rejection is intentionally gone, so randomised looks may show the normal manual contrast
+      warning and/or accent note (existing manual warning behavior is unchanged); the auto-ink
+      play/pause glyph still picks readable white/dark ink automatically. It avoids repeating the
+      current visible look immediately, updates the
+      preview/controls/swatches/sliders (Background and Accent always in Custom mode, Text Custom),
+      shows a brief toast such as `Randomised · Light · Vivid · Custom accent`, and repeated taps
+      reroll. On the main screen it randomises the saved app default like any manual edit (existing
+      widgets keep their look, new widgets inherit it); in per-widget config it changes only the
+      draft (Done saves, Cancel discards). Reset still restores the existing defaults (System /
+      Soft / Auto / Auto / Violet).
     - **Theme**: System / Light / Dark.
     - **Color intensity**: Soft / Vivid (overall saturation, with more saturated Vivid presets).
     - **Background**: Auto / Custom — Custom shows Hue (0–360°), Lightness (0–100%) and Opacity

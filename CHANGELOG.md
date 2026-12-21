@@ -5,6 +5,11 @@ changes you can see in a release; technical details stay in the commit history a
 requests, and each GitHub Release includes the APK, checksum and download verification
 details below its "What's new" section.
 
+## [v1.3.5] - 2026-12-21
+
+- **Even more variety when randomising:** the **Randomise appearance** button now rolls background and accent colours completely freely across the full colour range — including all the mid-tones — so each tap gives a much wider mix of looks. Background opacity stays in the readable 88–100% range.
+- **Text stays readable:** the text colour is re-rolled until it has enough contrast against the background, and the usual contrast hints still appear when a randomised look falls below the recommended contrast level.
+
 ## [v1.3.4] - 2026-12-21
 
 - **More variety when randomising:** the **Randomise appearance** button now picks from the full range of background colours, accent colours and text colours — including more mid-tones and subtle looks — for a wider mix of styles each time you tap it. Background opacity stays within a readable 88–100% range.

@@ -5,9 +5,10 @@ import kotlin.random.Random
 
 /**
  * Worst-case readability metrics for an appearance, measured with the same palette/contrast
- * resolver as the real widget: primary title text, secondary text (the 22 % background mix used for
- * artist/clock), control glyphs (title ink over the 12 % control background), accent versus the
- * effective background, and the auto-ink play/pause glyph versus the accent.
+ * resolver as the real widget over resolved System themes and black/white backdrop composites:
+ * primary title text, secondary text (the 22 % background mix used for artist/clock), control
+ * glyphs (title ink over the 12 % control background), accent versus the effective background, and
+ * the auto-ink play/pause glyph versus the accent.
  */
 data class AppearanceReadability(
   val minTitleContrast: Double,
@@ -20,36 +21,35 @@ data class AppearanceReadability(
   val minTextContrast: Double
     get() = minOf(minTitleContrast, minSecondaryContrast, minControlContrast)
 
-  val textPasses: Boolean
-    get() = minTextContrast >= AppearancePalette.AA_TEXT_THRESHOLD
-
-  val accentPasses: Boolean
-    get() = minAccentContrast >= AppearancePalette.NON_TEXT_THRESHOLD
+  /** True when every text role clears the randomise floor (2:1). */
+  val textMeetsFloor: Boolean
+    get() = minTextContrast >= AppearanceRandomiser.TEXT_CONTRAST_FLOOR
 
   val glyphPasses: Boolean
     get() = minGlyphContrast >= AppearancePalette.NON_TEXT_THRESHOLD
-
-  val readable: Boolean
-    get() = textPasses && accentPasses && glyphPasses
 }
 
 /**
- * Pure-Kotlin "Randomise appearance" roll: generates a fresh complete look that is always a custom
- * background AND a custom accent, then rejects candidates that fail the readability checks and
- * retries with an injectable [Random] so results are deterministic for tests. Every randomised
- * numeric field is drawn uniformly from its full slider domain (hue 0..359, lightness 0..100),
- * except background opacity, which deliberately stays in the readable 88..100 % range. There are no
- * other pre-restricted safe bands or polarity-based forcing. Readability filtering happens only by
- * rejecting unreadable candidates after the draw.
+ * Pure-Kotlin "Randomise appearance" roll:
  *
- * Readability is validated against the existing palette/contrast resolver over both worst-case
- * backdrops (black and white) composited with the custom background opacity, and again against the
- * actual dark/light card anchors so the app's contrast warning/accent note never appears.
+ * - Theme (System/Light/Dark) and Color intensity (Soft/Vivid) are uniform.
+ * - Background is always Custom with uniform hue 0..359 and lightness 0..100; opacity deliberately
+ *   stays in the readable 88..100 % range. Background contrast never rejects or rerolls a look.
+ * - Accent is always Custom with uniform hue 0..359 and lightness 0..100; no polarity forcing and
+ *   no contrast rejection (the play/pause glyph still picks readable auto-ink automatically).
+ * - Text is always Custom. Random full-range text hue/lightness draws are retried (only the text
+ *   colour changes) until title, secondary and control text all reach the 2:1 floor across
+ *   worst-case black/white backdrop composites at the chosen opacity and the normal card anchors.
+ *   Exhausted retries fall back to a readable fixed near-white/near-black Custom text colour.
+ *
+ * The old strict >=4.5 text / >=3 accent / no-warning rejection is intentionally gone: randomised
+ * looks may show the normal manual contrast hint or accent note. An injectable/seeded [Random]
+ * keeps results deterministic for tests, and the visible signature avoids immediate repeats.
  */
 object AppearanceRandomiser {
-  const val MAX_CANDIDATE_ATTEMPTS = 500
-  const val MAX_FALLBACK_ATTEMPTS = 500
-  const val CUSTOM_TEXT_PROBABILITY = 0.45
+  const val TEXT_CONTRAST_FLOOR = 2.0
+  const val MAX_TEXT_ATTEMPTS = 50
+  const val MAX_LOOK_ATTEMPTS = 20
 
   /** Full slider/domain ranges; background opacity stays in the readable 88..100 % range. */
   val HUE_RANGE = 0..359
@@ -57,8 +57,9 @@ object AppearanceRandomiser {
   val OPACITY_RANGE = 88..100
 
   private val WORST_CASE_BACKDROPS = intArrayOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt())
+  private val FALLBACK_TEXT_TONES = listOf(220 to 96, 220 to 4)
 
-  /** Fixed last-resort looks that always use custom background + custom accent and are readable. */
+  /** Fixed last-resort looks that use custom background, custom accent and readable custom text. */
   private val FALLBACK_LOOKS = listOf(
     WidgetAppearance(
       intensity = AppearanceIntensity.SOFT,
@@ -67,9 +68,9 @@ object AppearanceRandomiser {
       backgroundHue = 248,
       backgroundLightness = 14,
       backgroundOpacity = 100,
-      textMode = ColorMode.AUTO,
+      textMode = ColorMode.CUSTOM,
       textHue = 220,
-      textLightness = 92,
+      textLightness = 96,
       accentPreset = WidgetAppearance.CUSTOM_ACCENT,
       accentHue = 252,
       accentLightness = 68,
@@ -81,9 +82,9 @@ object AppearanceRandomiser {
       backgroundHue = 248,
       backgroundLightness = 88,
       backgroundOpacity = 100,
-      textMode = ColorMode.AUTO,
+      textMode = ColorMode.CUSTOM,
       textHue = 220,
-      textLightness = 92,
+      textLightness = 4,
       accentPreset = WidgetAppearance.CUSTOM_ACCENT,
       accentHue = 252,
       accentLightness = 34,
@@ -91,8 +92,8 @@ object AppearanceRandomiser {
   )
 
   /**
-   * Rolls a new readable appearance that differs from [previous]'s visible signature. Always
-   * returns a custom background and custom accent.
+   * Rolls a new appearance that differs from [previous]'s visible signature. Always returns a
+   * Custom background, Custom accent and Custom text (retried until the 2:1 text floor).
    */
   fun randomise(
     previous: WidgetAppearance = WidgetAppearance.DEFAULTS,
@@ -100,35 +101,28 @@ object AppearanceRandomiser {
   ): WidgetAppearance = randomise(
     previous = previous,
     random = random,
-    candidateAttempts = MAX_CANDIDATE_ATTEMPTS,
-    fallbackAttempts = MAX_FALLBACK_ATTEMPTS,
+    textAttempts = MAX_TEXT_ATTEMPTS,
+    lookAttempts = MAX_LOOK_ATTEMPTS,
   )
 
-  /** Testable core with configurable retry budgets (0 attempts forces the safe fallback paths). */
+  /**
+   * Testable core: [textAttempts] random text draws before the fixed readable text fallback;
+   * [lookAttempts] base looks available only for avoiding an immediate identical signature.
+   */
   internal fun randomise(
     previous: WidgetAppearance,
     random: Random,
-    candidateAttempts: Int,
-    fallbackAttempts: Int,
+    textAttempts: Int = MAX_TEXT_ATTEMPTS,
+    lookAttempts: Int = MAX_LOOK_ATTEMPTS,
   ): WidgetAppearance {
     val previousSignature = signature(previous)
-
-    repeat(candidateAttempts.coerceAtLeast(0)) {
-      val candidate = generateCandidate(random)
-      if (signature(candidate) != previousSignature && isAcceptable(candidate)) {
-        return candidate
+    repeat(lookAttempts.coerceAtLeast(0)) {
+      val base = generateBase(random)
+      val rolled = applyReadableText(base, textAttempts) {
+        random.nextIntIn(HUE_RANGE) to random.nextIntIn(LIGHTNESS_RANGE)
       }
+      if (signature(rolled) != previousSignature) return rolled
     }
-
-    repeat(fallbackAttempts.coerceAtLeast(0)) {
-      // Fallback attempts use the same uniform full-range draw (no pre-biased safer bands);
-      // readability rejection is still the only filter. The fixed looks below are last resort.
-      val safe = generateCandidate(random)
-      if (signature(safe) != previousSignature && isAcceptable(safe)) {
-        return safe
-      }
-    }
-
     return fallbackLook(previousSignature)
   }
 
@@ -174,8 +168,8 @@ object AppearanceRandomiser {
   }
 
   /**
-   * Visible-look signature: hidden custom values (for example text hue while Text is Auto) do not
-   * distinguish two looks, matching the controls the user sees.
+   * Visible-look signature: hidden custom values do not distinguish two looks, matching the
+   * controls the user sees.
    */
   internal fun signature(appearance: WidgetAppearance): String {
     val a = appearance.sanitized()
@@ -198,29 +192,18 @@ object AppearanceRandomiser {
     }
   }
 
-  /** Exposed internally so tests can verify the raw pre-validation sampling domains. */
-  internal fun generateCandidate(random: Random): WidgetAppearance {
+  /**
+   * Raw base roll: theme, intensity, Custom background (full hue/lightness, opacity 88..100) and
+   * Custom accent (full hue/lightness). No readability filtering happens here; text placeholder
+   * values are replaced by [applyReadableText].
+   */
+  internal fun generateBase(random: Random): WidgetAppearance {
     val theme = AppearanceTheme.entries[random.nextInt(AppearanceTheme.entries.size)]
     val intensity = AppearanceIntensity.entries[random.nextInt(AppearanceIntensity.entries.size)]
 
-    // Randomise ALWAYS picks a custom background colour and a custom accent colour.
     val backgroundHue = random.nextIntIn(HUE_RANGE)
     val backgroundLightness = random.nextIntIn(LIGHTNESS_RANGE)
     val backgroundOpacity = random.nextIntIn(OPACITY_RANGE)
-
-    val textMode: ColorMode
-    val textHue: Int
-    val textLightness: Int
-    if (random.nextDouble() < CUSTOM_TEXT_PROBABILITY) {
-      textMode = ColorMode.CUSTOM
-      textHue = random.nextIntIn(HUE_RANGE)
-      textLightness = random.nextIntIn(LIGHTNESS_RANGE)
-    } else {
-      textMode = ColorMode.AUTO
-      textHue = random.nextIntIn(HUE_RANGE)
-      textLightness = WidgetAppearance.DEFAULTS.textLightness
-    }
-
     val accentHue = random.nextIntIn(HUE_RANGE)
     val accentLightness = random.nextIntIn(LIGHTNESS_RANGE)
 
@@ -231,48 +214,82 @@ object AppearanceRandomiser {
       backgroundHue = backgroundHue,
       backgroundLightness = backgroundLightness,
       backgroundOpacity = backgroundOpacity,
-      textMode = textMode,
-      textHue = textHue,
-      textLightness = textLightness,
+      textMode = ColorMode.CUSTOM,
+      textHue = WidgetAppearance.DEFAULTS.textHue,
+      textLightness = WidgetAppearance.DEFAULTS.textLightness,
       accentPreset = WidgetAppearance.CUSTOM_ACCENT,
       accentHue = accentHue,
       accentLightness = accentLightness,
     ).sanitized()
   }
 
+  /**
+   * Draws random Custom text colours on the fixed [base] until the 2:1 text floor is met. Only the
+   * text hue/lightness change; background, accent, theme and intensity stay exactly as rolled.
+   * [nextText] returns a `(hue, lightness)` pair and is not called when [textAttempts] is 0 or
+   * after success. When retries are exhausted, a readable fixed near-white/near-black Custom text
+   * colour (whichever gives higher worst-case text contrast) is used, with Auto only as a final
+   * safety net.
+   */
+  internal fun applyReadableText(
+    base: WidgetAppearance,
+    textAttempts: Int,
+    nextText: () -> Pair<Int, Int>,
+  ): WidgetAppearance {
+    val cleanBase = base.copy(textMode = ColorMode.CUSTOM).sanitized()
+    repeat(textAttempts.coerceAtLeast(0)) {
+      val (hue, lightness) = nextText()
+      val candidate = cleanBase.copy(textHue = hue, textLightness = lightness).sanitized()
+      if (hasReadableText(candidate)) return candidate
+    }
+    return fallbackText(cleanBase)
+  }
+
+  /** True when title, secondary and control text all meet the 2:1 floor. */
+  internal fun hasReadableText(appearance: WidgetAppearance): Boolean {
+    val a = appearance.sanitized()
+    if (!readability(a).textMeetsFloor) return false
+    // Also check the normal dark/light card anchors at the same 2:1 floor so the preview/widget
+    // never dips below it on the actual anchors either.
+    for (systemDark in booleanArrayOf(true, false)) {
+      val palette = AppearancePalette.resolve(a, systemDark)
+      val secondary = contrastRatio(palette.secondaryArgb, palette.effectiveBgArgb)
+      val control = contrastRatio(
+        palette.titleArgb,
+        compositeArgb(palette.titleArgb, 0.12, palette.effectiveBgArgb),
+      )
+      if (palette.textContrast < TEXT_CONTRAST_FLOOR ||
+        secondary < TEXT_CONTRAST_FLOOR ||
+        control < TEXT_CONTRAST_FLOOR
+      ) {
+        return false
+      }
+    }
+    return true
+  }
+
+  private fun fallbackText(base: WidgetAppearance): WidgetAppearance {
+    val candidates = FALLBACK_TEXT_TONES.map { (hue, lightness) ->
+      base.copy(
+        textMode = ColorMode.CUSTOM,
+        textHue = hue,
+        textLightness = lightness,
+      ).sanitized()
+    }
+    val best = candidates.maxByOrNull { readability(it).minTextContrast }
+    if (best != null && hasReadableText(best)) return best
+    return base.copy(
+      textMode = ColorMode.AUTO,
+      textHue = WidgetAppearance.DEFAULTS.textHue,
+      textLightness = WidgetAppearance.DEFAULTS.textLightness,
+    ).sanitized()
+  }
+
   private fun fallbackLook(previousSignature: String): WidgetAppearance {
-    val safe = FALLBACK_LOOKS.filter { signature(it) != previousSignature && isAcceptable(it) }
-      .ifEmpty { FALLBACK_LOOKS.filter { isAcceptable(it) } }
+    val safe = FALLBACK_LOOKS.filter { signature(it) != previousSignature && hasReadableText(it) }
+      .ifEmpty { FALLBACK_LOOKS.filter { hasReadableText(it) } }
       .ifEmpty { FALLBACK_LOOKS }
     return safe.first()
-  }
-
-  private fun isAcceptable(appearance: WidgetAppearance): Boolean {
-    if (!readability(appearance).readable) return false
-    // Also resolve through the normal theme anchors: guarantees the existing contrast warning and
-    // accent note can never be triggered for either System light or System dark.
-    return palettePasses(appearance, systemDark = true) &&
-      palettePasses(appearance, systemDark = false)
-  }
-
-  private fun palettePasses(appearance: WidgetAppearance, systemDark: Boolean): Boolean {
-    val a = appearance.sanitized()
-    val palette = AppearancePalette.resolve(a, systemDark)
-    val secondary = contrastRatio(palette.secondaryArgb, palette.effectiveBgArgb)
-    val control = contrastRatio(
-      palette.titleArgb,
-      compositeArgb(palette.titleArgb, 0.12, palette.effectiveBgArgb),
-    )
-    val glyph = contrastRatio(palette.onAccentArgb, palette.accentArgb)
-    val textAndAccentOk = palette.textContrast >= AppearancePalette.AA_TEXT_THRESHOLD &&
-      secondary >= AppearancePalette.AA_TEXT_THRESHOLD &&
-      control >= AppearancePalette.AA_TEXT_THRESHOLD &&
-      palette.accentContrast >= AppearancePalette.NON_TEXT_THRESHOLD &&
-      glyph >= AppearancePalette.NON_TEXT_THRESHOLD
-    if (!textAndAccentOk) return false
-    if (a.textMode == ColorMode.CUSTOM && palette.contrastLevel != ContrastLevel.GOOD) return false
-    if (a.accentPreset == WidgetAppearance.CUSTOM_ACCENT && palette.accentNote) return false
-    return true
   }
 
   private fun resolvedThemes(theme: AppearanceTheme): List<AppearanceTheme> = when (theme) {
