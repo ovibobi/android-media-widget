@@ -35,7 +35,150 @@ class AppearanceRandomiserTest {
 
     assertEquals(AppearanceTheme.entries.toSet(), themes)
     assertEquals(AppearanceIntensity.entries.toSet(), intensities)
-    assertTrue("custom text should be rolled often (got $customTextCount/1000)", customTextCount in 250..650)
+    assertTrue("both text modes should occur (got $customTextCount/1000 custom)", customTextCount in 1..999)
+  }
+
+  @Test
+  fun constantsAndRawCandidateDraws_useFullDomainsWithoutPreBiasedBands() {
+    assertEquals(0..359, AppearanceRandomiser.HUE_RANGE)
+    assertEquals(0..100, AppearanceRandomiser.LIGHTNESS_RANGE)
+    assertEquals(0..100, AppearanceRandomiser.OPACITY_RANGE)
+
+    val random = Random(424242)
+    val backgroundLightness = mutableListOf<Int>()
+    val backgroundOpacity = mutableListOf<Int>()
+    val accentLightness = mutableListOf<Int>()
+    val textLightness = mutableListOf<Int>()
+    val backgroundHues = mutableSetOf<Int>()
+    val accentHues = mutableSetOf<Int>()
+    val textHues = mutableSetOf<Int>()
+    val themes = mutableSetOf<AppearanceTheme>()
+    val intensities = mutableSetOf<AppearanceIntensity>()
+    var customDraws = 0
+    val draws = 4000
+
+    repeat(draws) {
+      val candidate = AppearanceRandomiser.generateCandidate(random)
+      assertTrue(candidate.backgroundHue in AppearanceRandomiser.HUE_RANGE)
+      assertTrue(candidate.backgroundLightness in AppearanceRandomiser.LIGHTNESS_RANGE)
+      assertTrue(candidate.backgroundOpacity in AppearanceRandomiser.OPACITY_RANGE)
+      assertTrue(candidate.accentHue in AppearanceRandomiser.HUE_RANGE)
+      assertTrue(candidate.accentLightness in AppearanceRandomiser.LIGHTNESS_RANGE)
+      assertTrue(candidate.textHue in AppearanceRandomiser.HUE_RANGE)
+      backgroundLightness += candidate.backgroundLightness
+      backgroundOpacity += candidate.backgroundOpacity
+      accentLightness += candidate.accentLightness
+      backgroundHues += candidate.backgroundHue
+      accentHues += candidate.accentHue
+      textHues += candidate.textHue
+      themes += candidate.theme
+      intensities += candidate.intensity
+      if (candidate.textMode == ColorMode.CUSTOM) {
+        customDraws++
+        assertTrue(candidate.textLightness in AppearanceRandomiser.LIGHTNESS_RANGE)
+        textLightness += candidate.textLightness
+      } else {
+        assertEquals(WidgetAppearance.DEFAULTS.textLightness, candidate.textLightness)
+      }
+    }
+
+    assertEquals(0, backgroundLightness.min())
+    assertEquals(100, backgroundLightness.max())
+    assertTrue(backgroundLightness.any { it in 27..73 })
+    assertEquals(0, backgroundOpacity.min())
+    assertEquals(100, backgroundOpacity.max())
+    assertTrue(backgroundOpacity.any { it <= 49 })
+    assertTrue(backgroundOpacity.any { it >= 70 })
+    assertEquals(0, accentLightness.min())
+    assertEquals(100, accentLightness.max())
+    assertTrue(accentLightness.any { it in 27..73 })
+    assertTrue(accentLightness.any { it <= 25 || it >= 75 })
+    assertTrue(backgroundHues.size >= 340)
+    assertTrue(accentHues.size >= 340)
+    assertTrue(textHues.size >= 340)
+    assertEquals(AppearanceTheme.entries.toSet(), themes)
+    assertEquals(AppearanceIntensity.entries.toSet(), intensities)
+    // Pre-validation Text color draw probability stays ~45% Custom.
+    assertTrue("custom raw draws should be ~45% (got $customDraws/$draws)", customDraws in 1650..1950)
+    assertEquals(0, textLightness.min())
+    assertEquals(100, textLightness.max())
+    assertTrue(textLightness.any { it in 16..83 })
+  }
+
+  @Test
+  fun outputRolls_showFullRangeDiversityAcrossBackgroundOpacityTextAndAccent() {
+    val random = Random(20260301)
+    var previous = defaults
+    val backgroundLightness = mutableListOf<Int>()
+    val backgroundOpacity = mutableListOf<Int>()
+    val accentLightness = mutableListOf<Int>()
+    val textLightness = mutableListOf<Int>()
+    val backgroundHues = mutableSetOf<Int>()
+    val accentHues = mutableSetOf<Int>()
+    val textHues = mutableSetOf<Int>()
+    val themes = mutableSetOf<AppearanceTheme>()
+    val intensities = mutableSetOf<AppearanceIntensity>()
+    var customTextCount = 0
+
+    repeat(1000) {
+      val rolled = AppearanceRandomiser.randomise(previous, random)
+      assertValidRandomisedAppearance(rolled)
+      assertReadableAndNoWarnings(rolled)
+      backgroundLightness += rolled.backgroundLightness
+      backgroundOpacity += rolled.backgroundOpacity
+      accentLightness += rolled.accentLightness
+      backgroundHues += rolled.backgroundHue
+      accentHues += rolled.accentHue
+      themes += rolled.theme
+      intensities += rolled.intensity
+      if (rolled.textMode == ColorMode.CUSTOM) {
+        customTextCount++
+        textLightness += rolled.textLightness
+        textHues += rolled.textHue
+      }
+      previous = rolled
+    }
+
+    // Output diversity is filtered by readability, yet still spans the full slider domains.
+    assertTrue(backgroundLightness.any { it in 27..73 })
+    assertTrue(backgroundLightness.min() <= 5)
+    assertTrue(backgroundLightness.max() >= 95)
+    assertTrue(backgroundOpacity.any { it <= 49 })
+    assertTrue(backgroundOpacity.any { it >= 70 })
+    assertTrue(backgroundOpacity.min() <= 5)
+    assertTrue(backgroundOpacity.max() >= 95)
+    assertTrue(accentLightness.any { it in 27..73 })
+    assertTrue(accentLightness.any { it <= 25 || it >= 75 })
+    assertTrue(accentLightness.min() <= 5)
+    assertTrue(accentLightness.max() >= 95)
+    assertTrue("custom text should remain feasible (got $customTextCount/1000)", customTextCount in 50..400)
+    assertTrue(textLightness.any { it in 16..83 })
+    assertTrue(textLightness.any { it <= 3 || it >= 97 })
+    assertTrue(textLightness.min() <= 5)
+    assertTrue(textLightness.max() >= 95)
+    assertTrue(backgroundHues.size >= 200)
+    assertTrue(accentHues.size >= 200)
+    assertTrue(textHues.size >= 80)
+    assertEquals(AppearanceTheme.entries.toSet(), themes)
+    assertEquals(AppearanceIntensity.entries.toSet(), intensities)
+  }
+
+  @Test
+  fun manySeeds_alwaysReturnReadableCustomBackgroundAndAccentWithoutImmediateRepeats() {
+    for (seed in 1..25) {
+      val random = Random(seed * 7919)
+      var previous = defaults
+      repeat(40) {
+        val rolled = AppearanceRandomiser.randomise(previous, random)
+        assertValidRandomisedAppearance(rolled)
+        assertReadableAndNoWarnings(rolled)
+        assertNotEquals(
+          AppearanceRandomiser.signature(previous),
+          AppearanceRandomiser.signature(rolled),
+        )
+        previous = rolled
+      }
+    }
   }
 
   @Test
@@ -199,8 +342,6 @@ class AppearanceRandomiserTest {
       )
       assertValidRandomisedAppearance(safe)
       assertReadableAndNoWarnings(safe)
-      assertEquals(ColorMode.AUTO, safe.textMode)
-      assertNotEquals(AppearanceTheme.SYSTEM, safe.theme)
       assertNotEquals(
         AppearanceRandomiser.signature(previous),
         AppearanceRandomiser.signature(safe),
@@ -318,25 +459,14 @@ class AppearanceRandomiserTest {
   private fun assertValidRandomisedAppearance(rolled: WidgetAppearance) {
     assertEquals(ColorMode.CUSTOM, rolled.backgroundMode)
     assertEquals(WidgetAppearance.CUSTOM_ACCENT, rolled.accentPreset)
-    assertTrue(rolled.backgroundHue in 0..359)
-    assertTrue(
-      rolled.backgroundLightness in AppearanceRandomiser.DARK_BACKGROUND_LIGHTNESS ||
-        rolled.backgroundLightness in AppearanceRandomiser.LIGHT_BACKGROUND_LIGHTNESS,
-    )
-    assertTrue(rolled.backgroundOpacity in AppearanceRandomiser.BACKGROUND_OPACITY)
-    assertTrue(rolled.accentHue in 0..359)
-    assertTrue(rolled.textHue in 0..359)
-    val backgroundIsDark = rolled.backgroundLightness < 50
-    if (backgroundIsDark) {
-      assertTrue(rolled.accentLightness in AppearanceRandomiser.DARK_ACCENT_LIGHTNESS)
-      if (rolled.textMode == ColorMode.CUSTOM) {
-        assertTrue(rolled.textLightness in AppearanceRandomiser.DARK_TEXT_LIGHTNESS)
-      }
-    } else {
-      assertTrue(rolled.accentLightness in AppearanceRandomiser.LIGHT_ACCENT_LIGHTNESS)
-      if (rolled.textMode == ColorMode.CUSTOM) {
-        assertTrue(rolled.textLightness in AppearanceRandomiser.LIGHT_TEXT_LIGHTNESS)
-      }
+    assertTrue(rolled.backgroundHue in AppearanceRandomiser.HUE_RANGE)
+    assertTrue(rolled.backgroundLightness in AppearanceRandomiser.LIGHTNESS_RANGE)
+    assertTrue(rolled.backgroundOpacity in AppearanceRandomiser.OPACITY_RANGE)
+    assertTrue(rolled.accentHue in AppearanceRandomiser.HUE_RANGE)
+    assertTrue(rolled.accentLightness in AppearanceRandomiser.LIGHTNESS_RANGE)
+    assertTrue(rolled.textHue in AppearanceRandomiser.HUE_RANGE)
+    if (rolled.textMode == ColorMode.CUSTOM) {
+      assertTrue(rolled.textLightness in AppearanceRandomiser.LIGHTNESS_RANGE)
     }
     if (rolled.textMode == ColorMode.AUTO) {
       assertEquals(WidgetAppearance.DEFAULTS.textLightness, rolled.textLightness)

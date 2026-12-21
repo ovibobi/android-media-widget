@@ -10,7 +10,7 @@ app/src/main/kotlin/com/mediawidget/app/
   appearance/
     WidgetAppearance.kt            Appearance model/defaults, accent presets, saturation rules
     AppearancePalette.kt           Pure-Kotlin palette/contrast engine (JVM-testable)
-    AppearanceRandomiser.kt        Pure randomise roll + worst-case readability validation/fallback
+    AppearanceRandomiser.kt        Full-range randomise roll + readability validation/fallback
     AppearanceStore.kt             SharedPreferences codec + app-default/per-widget store
     AppearanceState.kt             Pure app-default + per-widget state, fallback/seeding, summary
   ui/home/MediaWidgetHomeScreen.kt App shell: real styled widget preview, Appearance button,
@@ -114,11 +114,14 @@ match F-Droid's buildserver.
   `appearanceSummary`.
 - `app/src/test/.../appearance/WidgetAppearanceTest.kt` – defaults, clamping/sanitizing, enum
   parsing, existing global preference codec round-trip and accent preset values.
-- `app/src/test/.../appearance/AppearanceRandomiserTest.kt` – 11 local JUnit tests covering the
+- `app/src/test/.../appearance/AppearanceRandomiserTest.kt` – 14 local JUnit tests covering the
   Randomise appearance roll over 1000+ seeded rolls: always Custom background AND Custom accent,
-  valid slider ranges, worst-case black/white backdrop readability (title/secondary/control
-  ≥ 4.5:1, accent/glyph ≥ 3:1), custom-text guard safety, System theme resolution, no immediate
-  repeat, deterministic fixed seeds, safe fallback paths and unchanged defaults/Reset behavior.
+  full slider domains (hue 0–359, lightness/opacity 0–100) for raw pre-validation draws and accepted
+  output diversity (mid-range lightness, wide opacity, custom text/accent values beyond the old
+  bands), worst-case black/white backdrop readability (title/secondary/control ≥ 4.5:1,
+  accent/glyph ≥ 3:1), custom-text guard safety, System theme resolution, no immediate repeat,
+  deterministic fixed seeds, safe fallback paths across many seeds and unchanged defaults/Reset
+  behavior.
 - `app/src/test/.../widget/WidgetPinTest.kt` – pure quick-add outcome decision (refused, silent
   add, launcher UI opened, silent ignore → fallback).
 - `app/src/test/.../widget/WidgetRefreshPolicyTest.kt` – full/partial update mode selection
@@ -130,7 +133,7 @@ match F-Droid's buildserver.
 - `app/src/test/.../media/ArtworkSignatureTest.kt` – pure-Kotlin tests for the inline-artwork content
   signature used to detect bitmap changes without retaining the source bitmap: stable signature for
   identical content, dimension changes, sampled corner/center pixel changes and 1×1 artwork.
-  Total: **83 JVM unit tests**.
+  Total: **86 JVM unit tests**.
 - `app/src/androidTest/.../media/MediaSessionRepositoryTest.kt` – end-to-end instrumented test
   that grants notification access via adb shell, creates a real `MediaSession` with metadata,
   artwork and duration, and verifies the repository mirrors it and forwards pause/play/next/previous
