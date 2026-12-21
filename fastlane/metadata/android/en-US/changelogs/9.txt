@@ -1,0 +1,4 @@
+Media Widget 1.3.5
+
+- More variety when randomising: the Randomise appearance button now rolls background and accent colours freely across the full colour range, including mid-tones, for a much wider mix of looks. Background opacity stays in the readable 88–100% range.
+- Text stays readable: text colour is re-rolled until it has enough contrast against the background, and the usual contrast hints still appear when a look falls below the recommended contrast level.

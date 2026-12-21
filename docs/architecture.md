@@ -120,22 +120,22 @@ second) and when pressing play/pause, next or previous. Jetpack Glance is no lon
   injectable/seeded `Random` that rolls a complete look within the model's integer slider ranges —
   uniform Theme (System/Light/Dark) and Color intensity (Soft/Vivid), always Custom background
   (uniform hue 0–359°, lightness 0–100°, opacity 88–100°), always Custom accent (uniform hue
-  0–359°, lightness 0–100°) and custom text on ~45 % of draws (hue 0–359°, lightness 0–100° when
-  Custom; Auto values unchanged). Background lightness, accent, text and hue fields are drawn
-  uniformly from their full slider domains before validation — only background opacity keeps its
-  readable 88–100 % restriction, and there are no other pre-restricted bands or polarity-based
-  forcing. It avoids the
-  previous visible signature and validates every candidate with the same palette/contrast resolver
-  via `AppearancePalette.resolveOnBackdrop(...)` (the custom background with opacity composited over
-  black and white backdrops, for both resolved System themes) plus the normal dark/light card
-  anchors: title, secondary and control text must be ≥ 4.5:1, accent vs effective background ≥ 3:1
-  and the auto-ink play/pause glyph ≥ 3:1. Acceptance is currently ~22 % of raw candidates (about
-  5 attempts on average), and it retries up to 500 candidates plus 500 fallback draws using the same
-  ranges before a fixed readable custom-background/custom-accent look as last resort, so the
-  existing contrast warning/accent note never appears. The Appearance screen's fixed tonal shuffle
-  button sits directly under the sticky preview and calls the normal update path (app default
-  save/seeding on the main screen; draft-only edits in per-widget config) with a short summary
-  toast.
+  0–359°, lightness 0–100°) and always Custom text. Background, accent, Theme and Intensity are
+  drawn uniformly with no contrast filtering or polarity forcing; the 88–100 % opacity restriction
+  is the only pre-restricted field. Text hue/lightness are drawn uniformly over 0–359° / 0–100° and
+  retried — changing only the text colour, keeping the rolled background/accent/theme/intensity
+  fixed, up to 50 attempts — until title, secondary and control text all reach the **2:1** floor
+  via the same palette/contrast resolver (`AppearancePalette.resolveOnBackdrop(...)` over black and
+  white backdrop composites at the chosen opacity, plus the normal dark/light anchors). Exhausted
+  retries use the higher-contrast fixed near-white/near-black Custom text colour, with Auto only as
+  a final safety net. The old strict 4.5 text / 3 accent / no-warning rejection is gone, so
+  randomised looks may show the manual contrast warning and/or accent note (the existing manual
+  warning behavior is unchanged); the play/pause glyph still uses the palette's automatic readable
+  white/dark ink. The visible signature avoids
+  immediate repeats and fixed readable custom looks are the last-resort fallback. The Appearance
+  screen's fixed tonal shuffle button sits directly under the sticky preview and calls the normal
+  update path (app default save/seeding on the main screen; draft-only edits in per-widget config)
+  with a short summary toast.
 - **Per-widget flow**: `WidgetConfigActivity` (`android:configure` + `widgetFeatures="reconfigurable"`)
   opens for add (pre-filled from the app default) and long-press Edit
   (pre-filled from the widget's own entry/fallback). **Use app default** copies the current
