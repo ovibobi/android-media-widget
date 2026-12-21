@@ -57,6 +57,31 @@ object AppearancePalette {
       AppearanceTheme.DARK -> AppearanceTheme.DARK
     }
     val baseCard = if (themeResolved == AppearanceTheme.DARK) DARK_CARD_ARGB else LIGHT_CARD_ARGB
+    return resolveResolved(a, themeResolved, baseCard)
+  }
+
+  /**
+   * Resolves the same palette as [resolve] for a specific already-resolved theme while using
+   * [backdropArgb] as the surface behind a translucent custom background. This is the worst-case
+   * readability hook used by the randomiser: custom backgrounds are checked composited over black
+   * and white backdrops as well as the normal dark/light card anchors.
+   */
+  internal fun resolveOnBackdrop(
+    appearance: WidgetAppearance,
+    resolvedTheme: AppearanceTheme,
+    backdropArgb: Int,
+  ): WidgetPalette {
+    val a = appearance.sanitized()
+    val theme = if (resolvedTheme == AppearanceTheme.SYSTEM) AppearanceTheme.DARK else resolvedTheme
+    return resolveResolved(a, theme, backdropArgb)
+  }
+
+  private fun resolveResolved(
+    a: WidgetAppearance,
+    themeResolved: AppearanceTheme,
+    backdropArgb: Int,
+  ): WidgetPalette {
+    val baseCard = if (themeResolved == AppearanceTheme.DARK) DARK_CARD_ARGB else LIGHT_CARD_ARGB
     val intensity = a.intensity
     val saturation = WidgetAppearance.saturationFor(intensity)
 
@@ -75,7 +100,7 @@ object AppearancePalette {
     } else {
       rawBgArgb
     }
-    val effectiveBgArgb = compositeArgb(rawBgArgb, bgAlphaFraction, baseCard)
+    val effectiveBgArgb = compositeArgb(rawBgArgb, bgAlphaFraction, backdropArgb)
     val effectiveLum = luminance(effectiveBgArgb)
     val autoTextIsLight = autoTextIsLightForLuminance(effectiveLum)
     val autoPrimary = if (autoTextIsLight) AUTO_LIGHT_TEXT_ARGB else AUTO_DARK_TEXT_ARGB

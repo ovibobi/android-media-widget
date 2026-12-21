@@ -25,6 +25,24 @@
 - **Appearance & per-widget looks**:
   - **Appearance screen** (shared by the main app default and per-widget config; fixed/sticky
     preview at the top with the options scrolling below):
+    - **Randomise appearance**: a full-width tonal shuffle button fixed directly under the sticky
+      preview (same placement on the main Appearance screen and per-widget config) rolls a complete
+      new look: uniform Theme (System/Light/Dark) and Color intensity (Soft/Vivid), **always Custom
+      Background** (random hue 0–359°, lightness in the dark ≈6–26 % or light ≈74–94 % range,
+      opacity 88–100 %) and **always Custom Accent** (random hue, brighter ≈54–74 % lightness on
+      dark backgrounds or deeper ≈26–46 % on light ones), plus Text color Custom on ~45 % of rolls
+      (tinted near-white or near-black) and Auto otherwise.
+      Candidates are checked with the existing palette/contrast resolver against the custom
+      background composited over both black and white worst-case backdrops; only looks with title,
+      secondary (artist/clock) and control text ≥ 4.5:1, accent ≥ 3:1 and auto-ink play/pause glyph
+      ≥ 3:1 are accepted (retrying up to ~80 times, then falling back to a readable always-custom
+      look), so randomise never triggers the contrast warning or accent note. It avoids repeating
+      the current visible look immediately, updates the preview/controls/swatches/sliders (Background
+      and Accent always in Custom mode), shows a brief toast such as
+      `Randomised · Light · Vivid · Custom accent`, and repeated taps reroll. On the main screen it
+      randomises the saved app default like any manual edit (existing widgets keep their look, new
+      widgets inherit it); in per-widget config it changes only the draft (Done saves, Cancel
+      discards). Reset still restores the existing defaults (System / Soft / Auto / Auto / Violet).
     - **Theme**: System / Light / Dark.
     - **Color intensity**: Soft / Vivid (overall saturation, with more saturated Vivid presets).
     - **Background**: Auto / Custom — Custom shows Hue (0–360°), Lightness (0–100%) and Opacity

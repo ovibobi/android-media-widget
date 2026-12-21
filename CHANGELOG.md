@@ -5,6 +5,11 @@ changes you can see in a release; technical details stay in the commit history a
 requests, and each GitHub Release includes the APK, checksum and download verification
 details below its "What's new" section.
 
+## [v1.3.3] - 2026-12-21
+
+- **New look, instantly:** a **Randomise appearance** button in Appearance (and per-widget edit) rolls a fresh complete style in one tap — always a custom background and custom accent colour, with a random theme, intensity and text colour.
+- **Easy to read:** the randomiser automatically checks contrast, so text stays clearly readable (no low-contrast combinations) and tapping again gives another look.
+
 ## [v1.3.2] - 2026-12-21
 
 - **Lighter on memory:** Media Widget now lets go of full-size album artwork once it has been shrunk for the widget, so memory use stays lower over time — especially after listening to several tracks or switching between players. The widget looks and works the same as before.
