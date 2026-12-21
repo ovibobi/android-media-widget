@@ -82,6 +82,13 @@
   every bound widget in place; screen-off performs an invisible full update and pauses the
   progress ticker until wake. The app default and per-widget appearance entries are stored in
   `SharedPreferences`.
+- **Album artwork and memory**: only the widget-sized cover (at most 192 px, about 144 KB) is kept
+  in memory. Inline artwork published by players is compared by a small content signature (size
+  plus sampled pixels) instead of keeping the original bitmap, full-resolution copies are recycled
+  as soon as the widget copy is made, and player metadata is read at most once per update instead
+  of once for every active session. Full-size album art is therefore not retained between tracks
+  or after playback stops, with no visible change: artwork, badge, staged metadata updates and
+  per-widget styles behave as before.
 
 ## Known limitations / next steps
 

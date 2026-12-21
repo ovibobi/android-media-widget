@@ -5,6 +5,10 @@ changes you can see in a release; technical details stay in the commit history a
 requests, and each GitHub Release includes the APK, checksum and download verification
 details below its "What's new" section.
 
+## [v1.3.2] - 2026-12-21
+
+- **Lighter on memory:** Media Widget now lets go of full-size album artwork once it has been shrunk for the widget, so memory use stays lower over time — especially after listening to several tracks or switching between players. The widget looks and works the same as before.
+
 ## [v1.3.1] - 2026-12-20
 
 - **Widget updates reliably when you come back to the home screen:** after switching to another app or unlocking your phone, the widget now shows the current track, play/pause state and progress without needing to tap one of its buttons.

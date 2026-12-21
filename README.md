@@ -3,7 +3,7 @@
 **Your media controls, on the home screen.** A one-row (4×1) Android media widget for any player — themed, live and private by design.
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square)](LICENSE)
-[![Release v1.3.1](https://img.shields.io/badge/release-v1.3.1-4F46E5?style=flat-square)](https://github.com/ovibobi/android-media-widget/releases)
+[![Release v1.3.2](https://img.shields.io/badge/release-v1.3.2-4F46E5?style=flat-square)](https://github.com/ovibobi/android-media-widget/releases)
 [![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#-quick-start)
 [![Kotlin 2.3](https://img.shields.io/badge/Kotlin-2.3-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](docs/development.md)
 

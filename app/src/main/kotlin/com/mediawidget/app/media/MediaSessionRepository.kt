@@ -67,7 +67,7 @@ object MediaSessionRepository {
   private var sessionsListenerRegistered = false
   private var selectedController: MediaController? = null
   private var artworkSourceKey: String? = null
-  private var currentInlineArtwork: Bitmap? = null
+  private var currentInlineArtworkSignature: InlineArtworkSignature? = null
   private var selectedArtwork: Bitmap? = null
   private var artworkRequestId: Int = 0
   private val appLabelCache = mutableMapOf<String, String>()
@@ -257,13 +257,20 @@ object MediaSessionRepository {
       return
     }
 
-    val candidates = trackedControllers.map { tracked ->
-      val metadata = tracked.controller.metadata
+    // Read each controller's playback state once per publish. Metadata is only read up front for
+    // controllers without a playback state: every MediaController.metadata read unpickles a fresh
+    // full-resolution copy of an inline artwork bitmap, so reading it for every controller (and
+    // reading it again for the selected one) allocated several full-size bitmap copies per update.
+    val snapshots = trackedControllers.map { tracked ->
       val playbackState = tracked.controller.playbackState
+      val metadata = if (playbackState == null) tracked.controller.metadata else null
+      ControllerSnapshot(tracked, playbackState, metadata)
+    }
+    val candidates = snapshots.map { snapshot ->
       SessionCandidate(
-        isPlaying = isActivePlaybackState(playbackState?.state),
-        hasMediaInfo = metadata != null || playbackState != null,
-        lastActiveAtMs = tracked.lastActiveAtMs,
+        isPlaying = isActivePlaybackState(snapshot.playbackState?.state),
+        hasMediaInfo = snapshot.playbackState != null || snapshot.metadata != null,
+        lastActiveAtMs = snapshot.tracked.lastActiveAtMs,
       )
     }
     val index = pickActiveSessionIndex(candidates)
@@ -273,9 +280,10 @@ object MediaSessionRepository {
       return
     }
 
-    val controller = trackedControllers[index].controller
-    val metadata = controller.metadata
-    val playbackState = controller.playbackState
+    val selectedSnapshot = snapshots[index]
+    val controller = selectedSnapshot.tracked.controller
+    val playbackState = selectedSnapshot.playbackState
+    val metadata = if (playbackState == null) selectedSnapshot.metadata else controller.metadata
     val now = SystemClock.elapsedRealtime()
 
     if (selectedController !== controller) {
@@ -366,20 +374,34 @@ object MediaSessionRepository {
       // publish new metadata in stages (new title with the previous song's bitmap first, then an
       // updated bitmap for the same title/artist/album). Keying only on the text kept the previous
       // song's cover on screen; comparing the bitmap makes the artwork catch up immediately.
-      val sameAsCurrent = currentInlineArtwork?.let { current ->
-        current === inlineBitmap || runCatching { current.sameAs(inlineBitmap) }.getOrDefault(false)
-      } == true
+      // Compare a compact sampled signature instead of retaining the original bitmap: inline
+      // artwork is full resolution (commonly 544x544 = ~1.2 MB, up to several MB), while only the
+      // 192 px `selectedArtwork` is ever drawn.
+      val signature = runCatching { artworkSignature(inlineBitmap) }.getOrNull()
+      val sameAsCurrent = signature != null &&
+        signature == currentInlineArtworkSignature &&
+        selectedArtwork != null
       artworkSourceKey = "$packageName|$title|$artist|$album|bitmap"
-      if (sameAsCurrent && selectedArtwork != null) return
+      if (sameAsCurrent) {
+        if (inlineBitmap !== selectedArtwork) runCatching { inlineBitmap.recycle() }
+        return
+      }
 
       artworkRequestId++ // invalidate any pending URI load for an older track
-      currentInlineArtwork = inlineBitmap
       // Scale immediately so a track change publishes text and artwork in one state.
-      selectedArtwork = runCatching { scaleArtwork(inlineBitmap, ARTWORK_MAX_SIZE_PX) }.getOrNull()
+      val scaled = runCatching { scaleArtwork(inlineBitmap, ARTWORK_MAX_SIZE_PX) }.getOrNull()
+      // The inline bitmap is a process-local copy owned by this metadata snapshot; once it has
+      // been scaled down it can be recycled instead of lingering until the next GC. Never recycle
+      // it when scaling returned it unchanged (small artwork is stored as-is).
+      if (scaled != null && scaled !== inlineBitmap) {
+        runCatching { inlineBitmap.recycle() }
+      }
+      currentInlineArtworkSignature = signature
+      selectedArtwork = scaled
       return
     }
 
-    currentInlineArtwork = null
+    currentInlineArtworkSignature = null
     val sourceKey = "$packageName|$title|$artist|$album|${artUri?.let { "uri:$it" } ?: "none"}"
     if (sourceKey == artworkSourceKey) return
 
@@ -619,7 +641,7 @@ object MediaSessionRepository {
   private fun clearSelectionLocked() {
     selectedController = null
     artworkSourceKey = null
-    currentInlineArtwork = null
+    currentInlineArtworkSignature = null
     selectedArtwork = null
     artworkRequestId++
   }
@@ -656,6 +678,12 @@ object MediaSessionRepository {
     var lastActiveAtMs: Long = SystemClock.elapsedRealtime()
   }
 
+  private class ControllerSnapshot(
+    val tracked: TrackedController,
+    val playbackState: PlaybackState?,
+    val metadata: MediaMetadata?,
+  )
+
   private class ControllerCallback(
     private val tracked: TrackedController,
     private val onEvent: (TrackedController) -> Unit,
@@ -668,6 +696,48 @@ object MediaSessionRepository {
     override fun onSessionDestroyed() = onDestroyed(tracked)
   }
 }
+
+private const val ARTWORK_SIGNATURE_SAMPLE_GRID = 16
+
+/** Content signature of an inline artwork bitmap (dimensions plus a fixed grid of sampled pixels). */
+internal data class InlineArtworkSignature(
+  val width: Int,
+  val height: Int,
+  val hash: Long,
+)
+
+/**
+ * Computes a lightweight content signature for a bitmap of [width] x [height] pixels without
+ * retaining or copying it. Sampling a fixed grid (including all corners) is enough to tell two
+ * covers apart and always yields the same signature for identical artwork.
+ */
+internal fun artworkSignature(
+  width: Int,
+  height: Int,
+  sampleGrid: Int = ARTWORK_SIGNATURE_SAMPLE_GRID,
+  pixelAt: (x: Int, y: Int) -> Int,
+): InlineArtworkSignature {
+  var hash = -0x340d631b7bdddcdbL // FNV-1a 64-bit offset basis
+  fun mix(value: Int) {
+    hash = (hash xor (value.toLong() and 0xffffffffL)) * 0x100000001b3L
+  }
+  mix(width)
+  mix(height)
+  if (width > 0 && height > 0) {
+    val grid = sampleGrid.coerceAtLeast(2)
+    for (gy in 0 until grid) {
+      val y = gy * (height - 1) / (grid - 1)
+      for (gx in 0 until grid) {
+        val x = gx * (width - 1) / (grid - 1)
+        mix(pixelAt(x, y))
+      }
+    }
+  }
+  return InlineArtworkSignature(width, height, hash)
+}
+
+private fun artworkSignature(bitmap: Bitmap): InlineArtworkSignature =
+  artworkSignature(bitmap.width, bitmap.height) { x, y -> bitmap.getPixel(x, y) }
 
 internal fun isActivePlaybackState(state: Int?): Boolean =
   state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING

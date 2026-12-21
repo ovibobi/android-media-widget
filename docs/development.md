@@ -121,7 +121,10 @@ match F-Droid's buildserver.
   actions ignored.
 - `app/src/test/.../media/NowPlayingStateTest.kt` – local JUnit tests for progress/time formatting,
   `progressLevel`, live-position extrapolation and active-session selection.
-  Total: **68 JVM unit tests**.
+- `app/src/test/.../media/ArtworkSignatureTest.kt` – pure-Kotlin tests for the inline-artwork content
+  signature used to detect bitmap changes without retaining the source bitmap: stable signature for
+  identical content, dimension changes, sampled corner/center pixel changes and 1×1 artwork.
+  Total: **72 JVM unit tests**.
 - `app/src/androidTest/.../media/MediaSessionRepositoryTest.kt` – end-to-end instrumented test
   that grants notification access via adb shell, creates a real `MediaSession` with metadata,
   artwork and duration, and verifies the repository mirrors it and forwards pause/play/next/previous

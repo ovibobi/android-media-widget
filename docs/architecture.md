@@ -19,10 +19,17 @@
    192 px for the widget; inline bitmaps are scaled synchronously so a track change publishes text
    and artwork together) or, when only a URI is published, loaded from `METADATA_KEY_ART_URI` /
    `METADATA_KEY_ALBUM_ART_URI` (content thumbnails with a stream fallback). Inline bitmaps are
-   compared by content rather than only by track text, so when a player publishes a skip in stages
-   (new title first, new bitmap in a later metadata update with identical text) the widget's cover
-   catches up as soon as the new bitmap arrives instead of keeping the previous song's artwork.
-   If the player exposes no artwork, a music-note placeholder is shown.
+   compared by a compact content signature — dimensions plus a 16×16 sampled pixel grid — rather
+   than by track text or by retaining the source bitmap, so when a player publishes a skip in
+   stages (new title first, new bitmap in a later metadata update with identical text) the widget's
+   cover catches up as soon as the new bitmap arrives instead of keeping the previous song's
+   artwork. `publishStateLocked` reads each controller's playback state once and reads
+   `MediaController.metadata` at most once per publish — skipping it for non-selected sessions that
+   already have a playback state — because each metadata read unparcels a fresh full-resolution
+   copy of inline artwork. Only the ≤ 192 px copy is kept in memory: the full-resolution inline
+   bitmap is recycled right after scaling or after a duplicate-content check, so full-size album
+   art is never retained indefinitely. If the player exposes no artwork, a music-note placeholder
+   is shown.
    A small **monochrome badge of the playing app** is overlaid in the bottom-right corner of the
    artwork (22 dp glyph, 6 dp inset): a white glyph over a **soft dark halo on all sides** (the
    glyph silhouette enlarged ~1.3 dp and Gaussian-blurred, ~1.8 dp sigma, 62 % black — no

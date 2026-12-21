@@ -1,0 +1,4 @@
+Media Widget 1.3.2
+
+- Lighter on memory: the app now releases full-size album artwork after shrinking it for the widget, so memory use stays lower over time.
+- The widget looks and works the same, with no change to album art, controls, progress or styles.
