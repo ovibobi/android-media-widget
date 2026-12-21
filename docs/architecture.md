@@ -119,21 +119,23 @@ second) and when pressing play/pause, next or previous. Jetpack Glance is no lon
 - **Randomise appearance**: `appearance/AppearanceRandomiser.kt` is a pure-Kotlin component with an
   injectable/seeded `Random` that rolls a complete look within the model's integer slider ranges —
   uniform Theme (System/Light/Dark) and Color intensity (Soft/Vivid), always Custom background
-  (uniform hue 0–359°, lightness 0–100°, opacity 0–100°), always Custom accent (uniform hue 0–359°,
-  lightness 0–100°) and custom text on ~45 % of draws (hue 0–359°, lightness 0–100° when Custom;
-  Auto values unchanged). All numeric fields are drawn uniformly from their full slider domains
-  before validation — there are no pre-restricted bands or polarity-based forcing. It avoids the
+  (uniform hue 0–359°, lightness 0–100°, opacity 88–100°), always Custom accent (uniform hue
+  0–359°, lightness 0–100°) and custom text on ~45 % of draws (hue 0–359°, lightness 0–100° when
+  Custom; Auto values unchanged). Background lightness, accent, text and hue fields are drawn
+  uniformly from their full slider domains before validation — only background opacity keeps its
+  readable 88–100 % restriction, and there are no other pre-restricted bands or polarity-based
+  forcing. It avoids the
   previous visible signature and validates every candidate with the same palette/contrast resolver
   via `AppearancePalette.resolveOnBackdrop(...)` (the custom background with opacity composited over
   black and white backdrops, for both resolved System themes) plus the normal dark/light card
   anchors: title, secondary and control text must be ≥ 4.5:1, accent vs effective background ≥ 3:1
-  and the auto-ink play/pause glyph ≥ 3:1. Because full-range acceptance is lower (~6 % of raw
-  candidates), it retries up to 500 candidates plus 500 full-range fallback draws (keeping average
-  attempts in the mid-teens and bounded worst-case work) before a fixed readable
-  custom-background/custom-accent look as last resort, so the existing contrast warning/accent note
-  never appears. The Appearance screen's fixed tonal shuffle button sits directly under the sticky
-  preview and calls the normal update path (app default save/seeding on the main screen;
-  draft-only edits in per-widget config) with a short summary toast.
+  and the auto-ink play/pause glyph ≥ 3:1. Acceptance is currently ~22 % of raw candidates (about
+  5 attempts on average), and it retries up to 500 candidates plus 500 fallback draws using the same
+  ranges before a fixed readable custom-background/custom-accent look as last resort, so the
+  existing contrast warning/accent note never appears. The Appearance screen's fixed tonal shuffle
+  button sits directly under the sticky preview and calls the normal update path (app default
+  save/seeding on the main screen; draft-only edits in per-widget config) with a short summary
+  toast.
 - **Per-widget flow**: `WidgetConfigActivity` (`android:configure` + `widgetFeatures="reconfigurable"`)
   opens for add (pre-filled from the app default) and long-press Edit
   (pre-filled from the widget's own entry/fallback). **Use app default** copies the current

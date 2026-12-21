@@ -28,20 +28,24 @@
     - **Randomise appearance**: a full-width tonal shuffle button fixed directly under the sticky
       preview (same placement on the main Appearance screen and per-widget config) rolls a complete
       new look: uniform Theme (System/Light/Dark) and Color intensity (Soft/Vivid), **always Custom
-      Background** (uniform hue 0–359°, lightness 0–100 %, opacity 0–100 %) and **always Custom
-      Accent** (uniform hue 0–359°, lightness 0–100 %), plus Text color Custom on ~45 % of draws
-      (hue 0–359°, lightness 0–100 % when Custom) and Auto otherwise (Auto values unchanged). Every
-      numeric field is sampled uniformly from its full slider domain with no pre-restricted safe
-      bands or polarity-based forcing; readability validation is the only filter.
+      Background** (uniform hue 0–359°, lightness 0–100 %, opacity in the readable 88–100 % range)
+      and **always Custom Accent** (uniform hue 0–359°, lightness 0–100 %), plus Text color Custom
+      on ~45 % of draws (hue 0–359°, lightness 0–100 % when Custom) and Auto otherwise (Auto values
+      unchanged). Background lightness, accent, text and hue fields are sampled uniformly from their
+      full slider domains with no pre-restricted safe bands or polarity-based forcing; only
+      background opacity keeps its 88–100 % restriction, and readability validation is the only
+      other filter.
       Candidates are checked with the existing palette/contrast resolver against the custom
       background composited over both black and white worst-case backdrops and the normal dark/light
       anchors; only looks with title, secondary (artist/clock) and control text ≥ 4.5:1, accent ≥ 3:1
       and auto-ink play/pause glyph ≥ 3:1 are accepted (retrying up to 500 candidate attempts plus
-      500 full-range fallback draws, then a fixed readable always-custom look as last resort), so
+      500 fallback draws using the same ranges, then a fixed readable always-custom look as last
+      resort), so
       randomise never triggers the contrast warning or accent note. Combinations that cannot be
       guaranteed readable are filtered out by this rejection step (for example muddy mid-tone
       backgrounds with Auto text, or many low-contrast custom-text/custom-accent pairings), so the
-      output distribution is readability-filtered even though the sampling is full-range. It avoids
+      output distribution is readability-filtered even though sampling spans the full ranges (with
+      opacity kept at 88–100 %). It avoids
       repeating the current visible look immediately, updates the
       preview/controls/swatches/sliders (Background and Accent always in Custom mode), shows a brief
       toast such as `Randomised · Light · Vivid · Custom accent`, and repeated taps reroll. On the

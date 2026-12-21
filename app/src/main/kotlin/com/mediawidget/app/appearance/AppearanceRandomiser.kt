@@ -37,9 +37,10 @@ data class AppearanceReadability(
  * Pure-Kotlin "Randomise appearance" roll: generates a fresh complete look that is always a custom
  * background AND a custom accent, then rejects candidates that fail the readability checks and
  * retries with an injectable [Random] so results are deterministic for tests. Every randomised
- * numeric field is drawn uniformly from its full slider domain (hue 0..359, lightness/opacity
- * 0..100); there are no pre-restricted safe bands or polarity-based forcing. Readability filtering
- * happens only by rejecting unreadable candidates after the draw.
+ * numeric field is drawn uniformly from its full slider domain (hue 0..359, lightness 0..100),
+ * except background opacity, which deliberately stays in the readable 88..100 % range. There are no
+ * other pre-restricted safe bands or polarity-based forcing. Readability filtering happens only by
+ * rejecting unreadable candidates after the draw.
  *
  * Readability is validated against the existing palette/contrast resolver over both worst-case
  * backdrops (black and white) composited with the custom background opacity, and again against the
@@ -50,10 +51,10 @@ object AppearanceRandomiser {
   const val MAX_FALLBACK_ATTEMPTS = 500
   const val CUSTOM_TEXT_PROBABILITY = 0.45
 
-  /** Full slider/domain ranges for every randomised numeric field. */
+  /** Full slider/domain ranges; background opacity stays in the readable 88..100 % range. */
   val HUE_RANGE = 0..359
   val LIGHTNESS_RANGE = 0..100
-  val OPACITY_RANGE = 0..100
+  val OPACITY_RANGE = 88..100
 
   private val WORST_CASE_BACKDROPS = intArrayOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt())
 

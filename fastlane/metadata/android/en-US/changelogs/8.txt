@@ -1,4 +1,4 @@
 Media Widget 1.3.4
 
-- More variety when randomising: the Randomise appearance button now picks from the full range of background colours, opacity, accent colours and text colours for a wider mix of styles each time you tap it.
+- More variety when randomising: the Randomise appearance button now picks from the full range of background colours, accent colours and text colours for a wider mix of styles each time you tap it. Background opacity stays within a readable 88–100% range.
 - Still easy to read: every random look is still contrast-checked automatically, so text stays clearly readable.

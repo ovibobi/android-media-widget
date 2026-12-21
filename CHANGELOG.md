@@ -7,7 +7,7 @@ details below its "What's new" section.
 
 ## [v1.3.4] - 2026-12-21
 
-- **More variety when randomising:** the **Randomise appearance** button now picks from the full range of background colours, opacity, accent colours and text colours — including more mid-tones and subtle looks — for a wider mix of styles each time you tap it.
+- **More variety when randomising:** the **Randomise appearance** button now picks from the full range of background colours, accent colours and text colours — including more mid-tones and subtle looks — for a wider mix of styles each time you tap it. Background opacity stays within a readable 88–100% range.
 - **Still easy to read:** every random look is still contrast-checked automatically, so text stays clearly readable.
 
 ## [v1.3.3] - 2026-12-21

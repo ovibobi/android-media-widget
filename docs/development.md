@@ -116,9 +116,10 @@ match F-Droid's buildserver.
   parsing, existing global preference codec round-trip and accent preset values.
 - `app/src/test/.../appearance/AppearanceRandomiserTest.kt` – 14 local JUnit tests covering the
   Randomise appearance roll over 1000+ seeded rolls: always Custom background AND Custom accent,
-  full slider domains (hue 0–359, lightness/opacity 0–100) for raw pre-validation draws and accepted
-  output diversity (mid-range lightness, wide opacity, custom text/accent values beyond the old
-  bands), worst-case black/white backdrop readability (title/secondary/control ≥ 4.5:1,
+  full slider domains (hue 0–359, lightness 0–100; opacity restricted to the readable 88–100) for
+  raw pre-validation draws and accepted output diversity (mid-range lightness, opacity within
+  88–100, custom text/accent values beyond the old bands), worst-case black/white backdrop
+  readability (title/secondary/control ≥ 4.5:1,
   accent/glyph ≥ 3:1), custom-text guard safety, System theme resolution, no immediate repeat,
   deterministic fixed seeds, safe fallback paths across many seeds and unchanged defaults/Reset
   behavior.

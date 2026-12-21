@@ -39,10 +39,10 @@ class AppearanceRandomiserTest {
   }
 
   @Test
-  fun constantsAndRawCandidateDraws_useFullDomainsWithoutPreBiasedBands() {
+  fun constantsAndRawCandidateDraws_useFullDomainsWithRestrictedOpacity() {
     assertEquals(0..359, AppearanceRandomiser.HUE_RANGE)
     assertEquals(0..100, AppearanceRandomiser.LIGHTNESS_RANGE)
-    assertEquals(0..100, AppearanceRandomiser.OPACITY_RANGE)
+    assertEquals(88..100, AppearanceRandomiser.OPACITY_RANGE)
 
     val random = Random(424242)
     val backgroundLightness = mutableListOf<Int>()
@@ -85,10 +85,11 @@ class AppearanceRandomiserTest {
     assertEquals(0, backgroundLightness.min())
     assertEquals(100, backgroundLightness.max())
     assertTrue(backgroundLightness.any { it in 27..73 })
-    assertEquals(0, backgroundOpacity.min())
+    assertTrue(backgroundOpacity.all { it in 88..100 })
+    assertEquals(88, backgroundOpacity.min())
     assertEquals(100, backgroundOpacity.max())
-    assertTrue(backgroundOpacity.any { it <= 49 })
-    assertTrue(backgroundOpacity.any { it >= 70 })
+    assertTrue(backgroundOpacity.any { it <= 93 })
+    assertTrue(backgroundOpacity.any { it >= 98 })
     assertEquals(0, accentLightness.min())
     assertEquals(100, accentLightness.max())
     assertTrue(accentLightness.any { it in 27..73 })
@@ -106,7 +107,7 @@ class AppearanceRandomiserTest {
   }
 
   @Test
-  fun outputRolls_showFullRangeDiversityAcrossBackgroundOpacityTextAndAccent() {
+  fun outputRolls_showFullRangeDiversityWithRestrictedOpacity() {
     val random = Random(20260301)
     var previous = defaults
     val backgroundLightness = mutableListOf<Int>()
@@ -139,14 +140,15 @@ class AppearanceRandomiserTest {
       previous = rolled
     }
 
-    // Output diversity is filtered by readability, yet still spans the full slider domains.
+    // Output diversity is filtered by readability, yet full-range fields still span 0..100 while
+    // background opacity stays in the readable 88..100 % range.
     assertTrue(backgroundLightness.any { it in 27..73 })
     assertTrue(backgroundLightness.min() <= 5)
     assertTrue(backgroundLightness.max() >= 95)
-    assertTrue(backgroundOpacity.any { it <= 49 })
-    assertTrue(backgroundOpacity.any { it >= 70 })
-    assertTrue(backgroundOpacity.min() <= 5)
-    assertTrue(backgroundOpacity.max() >= 95)
+    assertTrue(backgroundOpacity.all { it in 88..100 })
+    assertTrue(backgroundOpacity.min() >= 88)
+    assertTrue(backgroundOpacity.max() <= 100)
+    assertTrue(backgroundOpacity.distinct().size >= 5)
     assertTrue(accentLightness.any { it in 27..73 })
     assertTrue(accentLightness.any { it <= 25 || it >= 75 })
     assertTrue(accentLightness.min() <= 5)
