@@ -2,6 +2,7 @@
 
 package com.mediawidget.app.ui.appearance
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -30,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -76,6 +79,7 @@ import androidx.compose.ui.unit.sp
 import com.mediawidget.app.R
 import com.mediawidget.app.appearance.AppearanceIntensity
 import com.mediawidget.app.appearance.AppearancePalette
+import com.mediawidget.app.appearance.AppearanceRandomiser
 import com.mediawidget.app.appearance.AppearanceTheme
 import com.mediawidget.app.appearance.ColorMode
 import com.mediawidget.app.appearance.ContrastLevel
@@ -183,6 +187,37 @@ fun AppearanceScreen(
       onChanged(clean)
     }
   }
+  val context = LocalContext.current
+  val systemThemeLabel = stringResource(R.string.appearance_theme_system)
+  val lightThemeLabel = stringResource(R.string.appearance_theme_light)
+  val darkThemeLabel = stringResource(R.string.appearance_theme_dark)
+  val softIntensityLabel = stringResource(R.string.appearance_intensity_soft)
+  val vividIntensityLabel = stringResource(R.string.appearance_intensity_vivid)
+  val customAccentLabel = stringResource(R.string.appearance_accent_custom_description)
+  val randomiseAppearance: () -> Unit = {
+    val rolled = AppearanceRandomiser.randomise(draft)
+    update(rolled)
+    val themeLabel = when (rolled.theme) {
+      AppearanceTheme.SYSTEM -> systemThemeLabel
+      AppearanceTheme.LIGHT -> lightThemeLabel
+      AppearanceTheme.DARK -> darkThemeLabel
+    }
+    val intensityLabel = if (rolled.intensity == AppearanceIntensity.VIVID) {
+      vividIntensityLabel
+    } else {
+      softIntensityLabel
+    }
+    Toast.makeText(
+      context,
+      context.getString(
+        R.string.appearance_randomise_toast,
+        themeLabel,
+        intensityLabel,
+        customAccentLabel,
+      ),
+      Toast.LENGTH_SHORT,
+    ).show()
+  }
   val resetToDefaults: () -> Unit = {
     draft = WidgetAppearance.DEFAULTS
     if (entry == AppearanceEntry.IN_APP) {
@@ -286,6 +321,7 @@ fun AppearanceScreen(
     ) {
       // FIXED preview header: never scrolls, stays visible while the options column scrolls.
       WidgetPreviewHeader(palette = palette, media = media, entry = entry)
+      RandomiseAppearanceButton(onClick = randomiseAppearance)
       HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
       // SCROLLABLE compact options column (remaining height only).
       Column(
@@ -304,6 +340,39 @@ fun AppearanceScreen(
         AccentSection(draft = draft, palette = palette, onUpdate = update)
         Spacer(Modifier.height(16.dp))
       }
+    }
+  }
+}
+
+@Composable
+private fun RandomiseAppearanceButton(onClick: () -> Unit) {
+  Box(
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(horizontal = 16.dp, vertical = 6.dp),
+  ) {
+    FilledTonalButton(
+      onClick = onClick,
+      modifier = Modifier
+        .fillMaxWidth()
+        .heightIn(min = 44.dp)
+        .testTag("appearance_randomise_button"),
+      contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+      shape = RoundedCornerShape(12.dp),
+    ) {
+      Icon(
+        painter = painterResource(R.drawable.ic_shuffle),
+        contentDescription = null,
+        modifier = Modifier.size(18.dp),
+      )
+      Spacer(Modifier.width(8.dp))
+      Text(
+        text = stringResource(R.string.appearance_randomise),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
   }
 }

@@ -3,7 +3,7 @@
 **Your media controls, on the home screen.** A one-row (4×1) Android media widget for any player — themed, live and private by design.
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square)](LICENSE)
-[![Release v1.3.2](https://img.shields.io/badge/release-v1.3.2-4F46E5?style=flat-square)](https://github.com/ovibobi/android-media-widget/releases)
+[![Release v1.3.3](https://img.shields.io/badge/release-v1.3.3-4F46E5?style=flat-square)](https://github.com/ovibobi/android-media-widget/releases)
 [![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#-quick-start)
 [![Kotlin 2.3](https://img.shields.io/badge/Kotlin-2.3-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](docs/development.md)
 
@@ -43,7 +43,7 @@
 
 ## ✨ Features
 
-- 🎨 **Make it yours** — System, Light or Dark theme; Soft or Vivid color intensity; Auto or Custom background (hue, lightness and opacity sliders); Auto or Custom text color with a contrast guard and **Use Auto text**; eight accent presets plus a Custom accent.
+- 🎨 **Make it yours** — System, Light or Dark theme; Soft or Vivid color intensity; Auto or Custom background (hue, lightness and opacity sliders); Auto or Custom text color with a contrast guard and **Use Auto text**; eight accent presets plus a Custom accent. Tap **Randomise appearance** for a fresh, readable look that always uses a custom background and accent.
 - 🧩 **App default + per-widget looks** — the app's Appearance settings are saved as the default for new widgets. Existing widgets keep their own look and can be edited from the launcher's long-press **Edit** menu, copied from the default with **Use app default**, or removed cleanly.
 - 🎵 **Any media player, live in place** — mirrors whatever the active media session is playing (the same session that powers the notification-shade controls), so YouTube Music, Spotify, Tidal, podcasts, browsers and more work; it shows album art, title/artist, the playing-app badge, progress, elapsed / duration and previous / play-pause / next controls, updating every second without redrawing the widget.
 - 🏠 **Live Home preview + easy add** — the app shows the real styled widget with the current default summary, a compact notification-access row and an Add-widget card. Place it from the Android widget picker or the in-app quick-add button; on Xiaomi/HyperOS allow **Home screen shortcuts** if prompted, with a clear manual fallback dialog otherwise.

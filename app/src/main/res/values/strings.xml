@@ -70,6 +70,8 @@
     <string name="appearance_accent_preset_description">%1$s accent</string>
     <string name="appearance_accent_custom_description">Custom accent</string>
     <string name="appearance_accent_note">Accent is close to the card color (%1$s). Try a lighter or darker lightness.</string>
+    <string name="appearance_randomise">Randomise appearance</string>
+    <string name="appearance_randomise_toast">Randomised &#183; %1$s &#183; %2$s &#183; %3$s</string>
 
     <!-- App shell -->
     <string name="home_headline">Your media controls, on the home screen</string>

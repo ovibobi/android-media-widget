@@ -116,6 +116,22 @@ second) and when pressing play/pause, next or previous. Jetpack Glance is no lon
   default edits; new widgets inherit the new default.
   `AppearancePalette.resolveForWidget(state, id, systemDark)` is the single per-widget resolution
   path.
+- **Randomise appearance**: `appearance/AppearanceRandomiser.kt` is a pure-Kotlin component with an
+  injectable/seeded `Random` that rolls a complete look within the model's integer slider ranges —
+  uniform Theme (System/Light/Dark) and Color intensity (Soft/Vivid), always Custom background
+  (hue 0–359°, dark 6–26 % or light 74–94 % lightness, opacity 88–100 %), always Custom accent
+  (hue 0–359°, brighter 54–74 % on dark backgrounds / deeper 26–46 % on light backgrounds) and
+  custom text on ~45 % of rolls (tinted near-white L 84–96 % on dark backgrounds or near-black
+  L 4–15 % on light backgrounds). It avoids the previous visible signature and validates every
+  candidate with the same palette/contrast resolver via `AppearancePalette.resolveOnBackdrop(...)`
+  (the custom background with opacity composited over black and white backdrops, for both resolved
+  System themes) plus the normal dark/light card anchors: title, secondary and control text must be
+  ≥ 4.5:1, accent vs effective background ≥ 3:1 and the auto-ink play/pause glyph ≥ 3:1. It retries
+  up to 80 candidates and then falls back to a readable custom-background/custom-accent look, so
+  the existing contrast warning/accent note never appears. The Appearance screen's fixed tonal
+  shuffle button sits directly under the sticky preview and calls the normal update path (app
+  default save/seeding on the main screen; draft-only edits in per-widget config) with a short
+  summary toast.
 - **Per-widget flow**: `WidgetConfigActivity` (`android:configure` + `widgetFeatures="reconfigurable"`)
   opens for add (pre-filled from the app default) and long-press Edit
   (pre-filled from the widget's own entry/fallback). **Use app default** copies the current
@@ -152,7 +168,8 @@ second) and when pressing play/pause, next or previous. Jetpack Glance is no lon
   `MediaWidgetHomeScreen` shows the live widget preview, the Appearance button with summary,
   compact notification-access row and Add-widget card. `ui/appearance/AppearanceScreen.kt` is
   shared by the main app default (auto-saved, Reset) and per-widget config (Use app default,
-  Done/Cancel): sticky preview, compact Theme + inline Color intensity, Background, Text color
+  Done/Cancel): sticky preview, fixed Randomise appearance button, compact Theme + inline Color
+  intensity, Background, Text color
   (compact contrast warning + Use Auto text below 4.5:1), Accent swatches + Custom pill, hidden
   custom sliders with remembered values, and the reference segmented-selector style.
   Screenshots of the Home preview, Appearance and per-widget config are in the
