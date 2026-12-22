@@ -5,6 +5,10 @@ changes you can see in a release; technical details stay in the commit history a
 requests, and each GitHub Release includes the APK, checksum and download verification
 details below its "What's new" section.
 
+## [v1.4.1] - 2026-12-23
+
+- **Fresh new look:** Quoo has a brand-new launcher icon — a coral Q with a play button inside, on a white background, plus a matching themed-icon layer for Android themed icons. Legacy launcher icons and the store listing icon match too.
+
 ## [v1.4.0] - 2026-12-22
 
 - **New name: Quoo:** renamed to Quoo with a new package ID (`com.quoo.app`); v1.3.x sideloaders should remove the old widget, uninstall Media Widget, install Quoo v1.4.0, allow notification access for Quoo, re-add the widget and redo appearance settings; settings do not carry over; same release signing key.
