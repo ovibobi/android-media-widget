@@ -1,20 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 13+ themed-icon layer: alpha-only silhouette of the note and progress bar. -->
+<!--
+    Android 13+ themed-icon layer: single-tint (alpha-only) silhouette of the
+    Quoo V3 mark — Q ring, filled play triangle and Q tail. The system tints
+    the white shapes, so the ring, play and tail must all be solid alpha.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:scaleX="2.5"
-        android:scaleY="2.5"
-        android:translateX="22.5"
-        android:translateY="15">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z" />
-    </group>
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M32,53 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="8.5" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M67.85,67.85 L73.93,73.93"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="8.5" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M35.25,74H72.75A3.25,3.25 0,0 1,72.75 80.5H35.25A3.25,3.25 0,0 1,35.25 74Z" />
+        android:pathData="M47.33,43 L47.33,63 L64.33,53 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
 </vector>
