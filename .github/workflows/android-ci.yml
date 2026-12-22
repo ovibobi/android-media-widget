@@ -75,7 +75,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: media-widget-debug-apk
+          name: quoo-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -141,21 +141,21 @@ jobs:
         id: build_apk
         env:
           SIGNING_MODE: ${{ steps.signing.outputs.mode }}
-          MEDIA_WIDGET_KEYSTORE_FILE: ${{ steps.signing.outputs.keystore_path }}
-          MEDIA_WIDGET_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          MEDIA_WIDGET_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          MEDIA_WIDGET_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          QUOO_KEYSTORE_FILE: ${{ steps.signing.outputs.keystore_path }}
+          QUOO_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          QUOO_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          QUOO_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           mkdir -p dist
           if [ "$SIGNING_MODE" = "release" ]; then
             ./gradlew assembleRelease --stacktrace
             SOURCE_APK=app/build/outputs/apk/release/app-release.apk
-            APK_NAME="media-widget-${GITHUB_REF_NAME}.apk"
+            APK_NAME="quoo-${GITHUB_REF_NAME}.apk"
           else
             ./gradlew assembleDebug --stacktrace
             SOURCE_APK=app/build/outputs/apk/debug/app-debug.apk
-            APK_NAME="media-widget-${GITHUB_REF_NAME}-debug-signed.apk"
+            APK_NAME="quoo-${GITHUB_REF_NAME}-debug-signed.apk"
           fi
           test -f "$SOURCE_APK"
           cp "$SOURCE_APK" "dist/$APK_NAME"
@@ -278,7 +278,7 @@ jobs:
             fastlane_changelog="fastlane/metadata/android/en-US/changelogs/${version_code}.txt"
             if [ -n "$version_code" ] && [ -f "$fastlane_changelog" ]; then
               whats_new="$(awk '
-                /^Media Widget [0-9]/ { next }
+                /^Quoo [0-9]/ { next }
                 /^[[:space:]]*$/ { if (started) pending = pending $0 "\n"; next }
                 {
                   started = 1
@@ -305,7 +305,7 @@ jobs:
               printf '%s\n' "$whats_new"
               echo ""
             fi
-            echo "## Media Widget ${GITHUB_REF_NAME}"
+            echo "## Quoo ${GITHUB_REF_NAME}"
             echo ""
             echo "- **APK:** \`${APK_NAME}\`"
             echo "- **Commit:** \`${GITHUB_SHA}\`"
@@ -351,6 +351,6 @@ jobs:
           fi
           gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Media Widget $GITHUB_REF_NAME" \
+            --title "Quoo $GITHUB_REF_NAME" \
             --notes-file release-notes.md \
             --verify-tag

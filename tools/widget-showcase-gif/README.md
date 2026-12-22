@@ -1,6 +1,6 @@
 # Widget showcase GIF generator
 
-Generates the animated Media Widget style-showcase assets used in the README and
+Generates the animated Quoo style-showcase assets used in the README and
 promotion posts. It renders a self-contained HTML/SVG page in headless Microsoft Edge
 frame by frame, then assembles the PNG frames into palette-optimised GIFs with Pillow
 and numpy — **no phone, emulator, adb or ffmpeg involved**.

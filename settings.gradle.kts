@@ -26,6 +26,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Media Widget"
+rootProject.name = "Quoo"
 
 include(":app")

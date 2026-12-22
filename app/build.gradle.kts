@@ -6,12 +6,12 @@ plugins {
 // Optional release signing, provided through environment variables (e.g. GitHub Actions secrets).
 // The keystore itself is never committed; when all four variables are set, release builds are
 // signed with that keystore. CI decodes the keystore secret to a file in RUNNER_TEMP and points
-// MEDIA_WIDGET_KEYSTORE_FILE at it.
+// QUOO_KEYSTORE_FILE at it.
 val releaseSigningEnv = mapOf(
-  "MEDIA_WIDGET_KEYSTORE_FILE" to providers.environmentVariable("MEDIA_WIDGET_KEYSTORE_FILE").orNull?.takeIf(String::isNotBlank),
-  "MEDIA_WIDGET_KEYSTORE_PASSWORD" to providers.environmentVariable("MEDIA_WIDGET_KEYSTORE_PASSWORD").orNull?.takeIf(String::isNotBlank),
-  "MEDIA_WIDGET_KEY_ALIAS" to providers.environmentVariable("MEDIA_WIDGET_KEY_ALIAS").orNull?.takeIf(String::isNotBlank),
-  "MEDIA_WIDGET_KEY_PASSWORD" to providers.environmentVariable("MEDIA_WIDGET_KEY_PASSWORD").orNull?.takeIf(String::isNotBlank),
+  "QUOO_KEYSTORE_FILE" to providers.environmentVariable("QUOO_KEYSTORE_FILE").orNull?.takeIf(String::isNotBlank),
+  "QUOO_KEYSTORE_PASSWORD" to providers.environmentVariable("QUOO_KEYSTORE_PASSWORD").orNull?.takeIf(String::isNotBlank),
+  "QUOO_KEY_ALIAS" to providers.environmentVariable("QUOO_KEY_ALIAS").orNull?.takeIf(String::isNotBlank),
+  "QUOO_KEY_PASSWORD" to providers.environmentVariable("QUOO_KEY_PASSWORD").orNull?.takeIf(String::isNotBlank),
 )
 val configuredReleaseSigning = releaseSigningEnv.values.filterNotNull()
 if (configuredReleaseSigning.isNotEmpty() && configuredReleaseSigning.size != releaseSigningEnv.size) {
@@ -21,24 +21,24 @@ if (configuredReleaseSigning.isNotEmpty() && configuredReleaseSigning.size != re
 val hasReleaseSigning = configuredReleaseSigning.size == releaseSigningEnv.size
 
 android {
-  namespace = "com.mediawidget.app"
+  namespace = "com.quoo.app"
   compileSdk = 37
   buildToolsVersion = "37.0.0"
   defaultConfig {
-    applicationId = "com.mediawidget.app"
+    applicationId = "com.quoo.app"
     minSdk = 24
     targetSdk = 37
-    versionCode = 9
-    versionName = "1.3.5"
+    versionCode = 10
+    versionName = "1.4.0"
   }
 
   signingConfigs {
     if (hasReleaseSigning) {
       create("release") {
-        storeFile = file(releaseSigningEnv.getValue("MEDIA_WIDGET_KEYSTORE_FILE")!!)
-        storePassword = releaseSigningEnv.getValue("MEDIA_WIDGET_KEYSTORE_PASSWORD")
-        keyAlias = releaseSigningEnv.getValue("MEDIA_WIDGET_KEY_ALIAS")
-        keyPassword = releaseSigningEnv.getValue("MEDIA_WIDGET_KEY_PASSWORD")
+        storeFile = file(releaseSigningEnv.getValue("QUOO_KEYSTORE_FILE")!!)
+        storePassword = releaseSigningEnv.getValue("QUOO_KEYSTORE_PASSWORD")
+        keyAlias = releaseSigningEnv.getValue("QUOO_KEY_ALIAS")
+        keyPassword = releaseSigningEnv.getValue("QUOO_KEY_PASSWORD")
       }
     }
   }

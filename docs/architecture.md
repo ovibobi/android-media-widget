@@ -3,7 +3,7 @@
 ## How the media integration works
 
 1. **Access** — `MediaNotificationListener` is a `NotificationListenerService`. When the user
-   enables **Media Widget** under system **Notification access**, Android lets
+   enables **Quoo** under system **Notification access**, Android lets
    `MediaSessionManager.getActiveSessions(listenerComponent)` return a `MediaController` for every
    player that currently exposes a media session, and delivers
    `OnActiveSessionsChangedListener` updates. This is the same mechanism Android uses for the

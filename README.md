@@ -1,20 +1,27 @@
-# Media Widget
+# Quoo
 
 **Your media controls, on the home screen.** A one-row (4×1) Android media widget for any player — themed, live and private by design.
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square)](LICENSE)
-[![Release v1.3.5](https://img.shields.io/badge/release-v1.3.5-4F46E5?style=flat-square)](https://github.com/ovibobi/android-media-widget/releases)
+[![Release v1.4.0](https://img.shields.io/badge/release-v1.4.0-4F46E5?style=flat-square)](https://github.com/ovibobi/quoo/releases)
 [![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](#-quick-start)
 [![Kotlin 2.3](https://img.shields.io/badge/Kotlin-2.3-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](docs/development.md)
 
-[![Download APK](https://img.shields.io/badge/Download-APK-4F46E5?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ovibobi/android-media-widget/releases)
+[![Download APK](https://img.shields.io/badge/Download-APK-4F46E5?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ovibobi/quoo/releases)
 [![Install guide](https://img.shields.io/badge/Install_guide-docs-0EA5E9?style=for-the-badge&logo=bookstack&logoColor=white)](docs/install.md)
 [![Documentation](https://img.shields.io/badge/Documentation-docs-64748B?style=for-the-badge&logo=github&logoColor=white)](#-documentation)
+
+> **Renamed to Quoo in v1.4.0.** Media Widget is now **Quoo**, with the new package ID
+> `com.quoo.app`. Because the package ID changed, Quoo installs alongside the old app instead of
+> updating it: if you sideloaded Media Widget v1.3.x, remove the old widget, uninstall Media
+> Widget, install Quoo v1.4.0, allow notification access for Quoo, re-add the widget and redo your
+> appearance settings. Settings do not carry over. Both releases are signed with the same release
+> signing key.
 
 ## ✨ Widget styles
 
 <div align="center">
-  <img src="docs/screenshots/widget-styles-showcase-stage.gif" alt="Animated preview of Media Widget style combinations (8 looks)" width="900">
+  <img src="docs/screenshots/widget-styles-showcase-stage.gif" alt="Animated preview of Quoo style combinations (8 looks)" width="900">
   <br>
   <sub><b>Animated style showcase</b> — eight looks cycling in a 14-second loop</sub>
 </div>
@@ -22,19 +29,19 @@
 **Now playing** — album art, playing-app badge, title / artist, previous / play-pause / next, elapsed / duration and live progress in one 4×1 row. Four real phone captures below show the theme, intensity, background, text-color and accent range:
 
 <div align="center">
-  <img src="docs/screenshots/style-dark-violet.png" alt="Media Widget — Dark · Violet style: Wasn't Expecting That by Jamie Lawson" width="410">
+  <img src="docs/screenshots/style-dark-violet.png" alt="Quoo — Dark · Violet style: Wasn't Expecting That by Jamie Lawson" width="410">
   <br>
   <sub><b>Dark · Violet</b> — the default in dark mode</sub>
   <br><br>
-  <img src="docs/screenshots/style-light-coral.png" alt="Media Widget — Light · Coral style: Summer Moved On by a-ha" width="410">
+  <img src="docs/screenshots/style-light-coral.png" alt="Quoo — Light · Coral style: Summer Moved On by a-ha" width="410">
   <br>
   <sub><b>Light · Coral</b> — white card, Coral accent</sub>
   <br><br>
-  <img src="docs/screenshots/style-dark-teal.png" alt="Media Widget — Dark · Teal style: Summer Moved On by a-ha" width="410">
+  <img src="docs/screenshots/style-dark-teal.png" alt="Quoo — Dark · Teal style: Summer Moved On by a-ha" width="410">
   <br>
   <sub><b>Dark · Teal</b> — another accent preset</sub>
   <br><br>
-  <img src="docs/screenshots/style-vivid-custom-bg.png" alt="Media Widget — Vivid · Custom background style: Summer Moved On by a-ha" width="410">
+  <img src="docs/screenshots/style-vivid-custom-bg.png" alt="Quoo — Vivid · Custom background style: Summer Moved On by a-ha" width="410">
   <br>
   <sub><b>Vivid · Custom background</b> — custom card color and opacity</sub>
 </div>
@@ -62,9 +69,9 @@ Real captures from the app, dark and light:
 ## 🚀 Quick start
 
 1. **Get the app — choose one:**
-    - 📦 **Install the release APK** — download `media-widget-<version>.apk` from the [Releases page](https://github.com/ovibobi/android-media-widget/releases), verify its SHA-256, and follow the [direct-APK install guide](docs/install.md). Play Protect blocks the APK until scanning is paused, and notification access needs the **Allow restricted settings** toggle for sideloaded apps — the guide covers both with step-by-step screenshots.
-    - 🏗️ **Build from source** — see [Development](docs/development.md). With `JAVA_HOME` and `ANDROID_HOME` set, run `.\gradlew.bat assembleDebug`, install `app\build\outputs\apk\debug\app-debug.apk` with `adb install -r`, and grant notification access with `adb shell cmd notification allow_listener com.mediawidget.app/com.mediawidget.app.media.MediaNotificationListener`.
-2. 📱 **Add the widget** — allow notification access from the app's **Notification access** row, then long-press an empty area of the home screen → **Widgets** → **Media Widget** and drag it onto the home screen, or use the in-app **Add widget to home screen** button. On Xiaomi/HyperOS, allow **Home screen shortcuts** under **App info → Other permissions** if prompted; if the pin dialog cannot open, the app shows the manual picker steps.
+    - 📦 **Install the release APK** — download `quoo-<version>.apk` from the [Releases page](https://github.com/ovibobi/quoo/releases), verify its SHA-256, and follow the [direct-APK install guide](docs/install.md). Play Protect blocks the APK until scanning is paused, and notification access needs the **Allow restricted settings** toggle for sideloaded apps — the guide covers both with step-by-step screenshots.
+    - 🏗️ **Build from source** — see [Development](docs/development.md). With `JAVA_HOME` and `ANDROID_HOME` set, run `.\gradlew.bat assembleDebug`, install `app\build\outputs\apk\debug\app-debug.apk` with `adb install -r`, and grant notification access with `adb shell cmd notification allow_listener com.quoo.app/com.quoo.app.media.MediaNotificationListener`.
+2. 📱 **Add the widget** — allow notification access from the app's **Notification access** row, then long-press an empty area of the home screen → **Widgets** → **Quoo** and drag it onto the home screen, or use the in-app **Add widget to home screen** button. On Xiaomi/HyperOS, allow **Home screen shortcuts** under **App info → Other permissions** if prompted; if the pin dialog cannot open, the app shows the manual picker steps.
 
 ## 📚 Documentation
 
@@ -85,9 +92,9 @@ Real captures from the app, dark and light:
 
 ## ❓ FAQ
 
-### Why does Media Widget need notification access — is that safe?
+### Why does Quoo need notification access — is that safe?
 
-Android only lets an app read and control other players' media sessions through a notification-listener service. Media Widget uses that access only for the active media session's metadata and transport controls (play / pause / previous / next). It does not read or store notification content, has no `INTERNET` permission, and has no ads, analytics or accounts; settings are stored locally. You can check the [manifest](app/src/main/AndroidManifest.xml) and source, verify the release checksum, or build it from source.
+Android only lets an app read and control other players' media sessions through a notification-listener service. Quoo uses that access only for the active media session's metadata and transport controls (play / pause / previous / next). It does not read or store notification content, has no `INTERNET` permission, and has no ads, analytics or accounts; settings are stored locally. You can check the [manifest](app/src/main/AndroidManifest.xml) and source, verify the release checksum, or build it from source.
 
 ### Why is there no `INTERNET` permission? / "No permissions at all?"
 
@@ -105,7 +112,7 @@ Yes — it mirrors whichever Android media session is active (the same session b
 - Some players announce a skip in two steps, so a new title can briefly show the old cover until the new artwork arrives.
 - System-themed widgets repaint on the next media event or app open after a force-stop.
 - The widget is a 4×1 row and horizontally resizable (180 dp minimum width).
-- On Xiaomi/HyperOS, the quick-add button needs **Home screen shortcuts** allowed under **App info → Other permissions**. If the pin prompt doesn't open, the app shows a fallback dialog and the launcher widget picker (long-press home → **Widgets** → **Media Widget**) works regardless.
+- On Xiaomi/HyperOS, the quick-add button needs **Home screen shortcuts** allowed under **App info → Other permissions**. If the pin prompt doesn't open, the app shows a fallback dialog and the launcher widget picker (long-press home → **Widgets** → **Quoo**) works regardless.
 
 See [Current behavior and known limitations](docs/behavior.md) for the full details.
 
@@ -116,7 +123,7 @@ This is normal for APKs installed from a browser/file manager that request notif
 1. Allow installs from the file manager/browser you're using.
 2. When Play Protect says **App blocked**, open Play Store → **Play Protect** → settings and pause scanning for the install.
 3. Install the APK again.
-4. Open the app → **Allow access** → **Media Widget** in notification access. If **Allow notification access** is greyed out, open **App info → Advanced settings → Allow restricted settings**, then go back.
+4. Open the app → **Allow access** → **Quoo** in notification access. If **Allow notification access** is greyed out, open **App info → Advanced settings → Allow restricted settings**, then go back.
 5. Turn on **Allow notification access** (on HyperOS, tick the **Danger** acknowledgment and wait for **OK**).
 6. Turn Play Protect scanning back on afterwards.
 
@@ -124,33 +131,33 @@ Labels vary by Android version and OEM; the guide was captured on a Xiaomi 17 Ul
 
 ### Why isn't it on F-Droid yet?
 
-F-Droid's inclusion policy requires new apps to be actively maintained in public for at least 6 months (with a few exceptions, such as proven users or an author already maintaining other F-Droid apps). The first merge request was closed on that basis in December 2026, so releases continue on GitHub while a resubmission is planned around June 2027. Until then, install from [GitHub Releases](https://github.com/ovibobi/android-media-widget/releases), or add `https://github.com/ovibobi/android-media-widget` in [Obtainium](https://github.com/ImranR98/Obtainium) for update notifications.
+F-Droid's inclusion policy requires new apps to be actively maintained in public for at least 6 months (with a few exceptions, such as proven users or an author already maintaining other F-Droid apps). The first merge request was closed on that basis in December 2026, so releases continue on GitHub while a resubmission is planned around June 2027. Until then, install from [GitHub Releases](https://github.com/ovibobi/quoo/releases), or add `https://github.com/ovibobi/quoo` in [Obtainium](https://github.com/ImranR98/Obtainium) for update notifications.
 
 ### Why isn't it on Google Play?
 
-There's no Google Play listing yet — that's still a pending decision. Play requires a $25 developer account, identity verification, and for new personal accounts a closed test with 12+ testers for 14 days. For now the signed APK, SHA-256 checksum, build attestation and install guide are on [GitHub Releases](https://github.com/ovibobi/android-media-widget/releases).
+There's no Google Play listing yet — that's still a pending decision. Play requires a $25 developer account, identity verification, and for new personal accounts a closed test with 12+ testers for 14 days. For now the signed APK, SHA-256 checksum, build attestation and install guide are on [GitHub Releases](https://github.com/ovibobi/quoo/releases).
 
 ### How do I verify the APK?
 
-Download the APK and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/ovibobi/android-media-widget/releases), then compare the digest (`sha256sum -c SHA256SUMS.txt`, or `Get-FileHash` / `certutil -hashfile` on Windows). You can also verify the build provenance attestation:
+Download the APK and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/ovibobi/quoo/releases), then compare the digest (`sha256sum -c SHA256SUMS.txt`, or `Get-FileHash` / `certutil -hashfile` on Windows). You can also verify the build provenance attestation:
 
 ```sh
-gh attestation verify media-widget-<version>.apk --repo ovibobi/android-media-widget \
-  --signer-workflow ovibobi/android-media-widget/.github/workflows/android-ci.yml
+gh attestation verify quoo-<version>.apk --repo ovibobi/quoo \
+  --signer-workflow ovibobi/quoo/.github/workflows/android-ci.yml
 ```
 
 See [CI and releases](docs/ci-and-releases.md#verifying-a-release) for details.
 
 ### Is this AI-generated?
 
-AI coding tools were used as part of building Media Widget under the maintainer's direction. The code is GPL-3.0-or-later and public, the release APK is published with a SHA-256 checksum and a GitHub build provenance attestation, and the maintainer reviews and maintains the app. If that's a dealbreaker for you, that's understandable.
+AI coding tools were used as part of building Quoo under the maintainer's direction. The code is GPL-3.0-or-later and public, the release APK is published with a SHA-256 checksum and a GitHub build provenance attestation, and the maintainer reviews and maintains the app. If that's a dealbreaker for you, that's understandable.
 
 ### Can I fork, modify or bundle it?
 
-Yes — Media Widget is licensed under GPL-3.0-or-later. Keep the license and [NOTICE](NOTICE), and use your own name and icon for forks without implying endorsement or affiliation. Source: [ovibobi/android-media-widget](https://github.com/ovibobi/android-media-widget).
+Yes — Quoo is licensed under GPL-3.0-or-later. Keep the license and [NOTICE](NOTICE), and use your own name and icon for forks without implying endorsement or affiliation. Source: [ovibobi/quoo](https://github.com/ovibobi/quoo).
 
 ## 📄 License
 
-Media Widget is licensed under the **GNU General Public License v3.0 or later** (GPL-3.0-or-later). See [LICENSE](LICENSE) for the full license text. The source code is available at [ovibobi/android-media-widget](https://github.com/ovibobi/android-media-widget).
+Quoo is licensed under the **GNU General Public License v3.0 or later** (GPL-3.0-or-later). See [LICENSE](LICENSE) for the full license text. The source code is available at [ovibobi/quoo](https://github.com/ovibobi/quoo).
 
 Third-party components retain their own licenses: AndroidX, Kotlin, Material Icons and the AOSP-derived theme files are Apache-2.0, and JUnit (used only for tests) is EPL-1.0. See [NOTICE](NOTICE) for the Material Icons and AOSP/Material Theme Builder attributions.

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-    One-row (4×1) Media Widget layout. The layout is inflated once per widget instance; later
+    One-row (4×1) Quoo widget layout. The layout is inflated once per widget instance; later
     changes are applied in place via partial RemoteViews updates (see MediaWidgetRenderer), so the
     views must keep stable ids.
 

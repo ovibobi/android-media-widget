@@ -1,9 +1,14 @@
 # Changelog
 
-What's new in Media Widget, written for people who use the app. Each section highlights the
+What's new in Quoo, written for people who use the app. Each section highlights the
 changes you can see in a release; technical details stay in the commit history and pull
 requests, and each GitHub Release includes the APK, checksum and download verification
 details below its "What's new" section.
+
+## [v1.4.0] - 2026-12-22
+
+- **New name: Quoo:** renamed to Quoo with a new package ID (`com.quoo.app`); v1.3.x sideloaders should remove the old widget, uninstall Media Widget, install Quoo v1.4.0, allow notification access for Quoo, re-add the widget and redo appearance settings; settings do not carry over; same release signing key.
+- **New download name:** release APKs are now named `quoo-vX.Y.Z.apk` (this release is `quoo-v1.4.0.apk`). The widget, appearance options and private-by-design behaviour are otherwise the same as before.
 
 ## [v1.3.5] - 2026-12-21
 
