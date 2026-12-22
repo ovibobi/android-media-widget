@@ -1,0 +1,4 @@
+Quoo 1.4.0
+
+- New name: the app is now Quoo, with the new package ID com.quoo.app. The widget, appearance options and privacy stay the same, and it is signed with the same release key.
+- Coming from Media Widget v1.3.x? Remove the old widget, uninstall Media Widget, install Quoo v1.4.0, allow notification access for Quoo, re-add the widget and redo your appearance settings. Settings do not carry over.

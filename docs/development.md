@@ -3,7 +3,7 @@
 ## Project structure
 
 ```
-app/src/main/kotlin/com/mediawidget/app/
+app/src/main/kotlin/com/quoo/app/
   MediaWidgetApplication.kt        Starts media tracking + renderer; watches theme, screen/wake and
                                    app lifecycle changes for widget re-syncs
   MainActivity.kt                  Launcher activity (edge-to-edge Compose shell)
@@ -87,10 +87,10 @@ tools/
 
 # Install and launch on a running emulator / device
 adb install -r app\build\outputs\apk\debug\app-debug.apk
-adb shell am start -n com.mediawidget.app/.MainActivity
+adb shell am start -n com.quoo.app/.MainActivity
 
 # Grant notification access from a dev machine instead of tapping through Settings:
-adb shell cmd notification allow_listener com.mediawidget.app/com.mediawidget.app.media.MediaNotificationListener
+adb shell cmd notification allow_listener com.quoo.app/com.quoo.app.media.MediaNotificationListener
 ```
 
 Note: AGP 9.0.1 was tested up to compile SDK 36.1, so it prints an advisory warning for

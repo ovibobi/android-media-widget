@@ -1,7 +1,7 @@
-Media Widget
-Copyright (C) 2026 Media Widget contributors
+Quoo
+Copyright (C) 2026 Quoo contributors
 
-Media Widget is licensed under the GNU General Public License v3.0 or later
+Quoo is licensed under the GNU General Public License v3.0 or later
 (see LICENSE). Portions of the application include third-party material
 licensed under the Apache License, Version 2.0:
 
@@ -17,9 +17,9 @@ Material Icons
   (https://www.apache.org/licenses/LICENSE-2.0)
 
 Android Open Source Project / Material Theme Builder template files
-- Files: app/src/main/kotlin/com/mediawidget/app/ui/theme/Theme.kt,
-  app/src/main/kotlin/com/mediawidget/app/ui/theme/Type.kt,
-  app/src/main/kotlin/com/mediawidget/app/ui/theme/Color.kt
+- Files: app/src/main/kotlin/com/quoo/app/ui/theme/Theme.kt,
+  app/src/main/kotlin/com/quoo/app/ui/theme/Type.kt,
+  app/src/main/kotlin/com/quoo/app/ui/theme/Color.kt
 - Copyright 2026 The Android Open Source Project (Theme.kt and Type.kt);
   Color.kt was generated with Google Material Theme Builder
 - Licensed under the Apache License, Version 2.0

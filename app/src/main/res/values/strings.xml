@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">Media Widget</string>
+    <string name="app_name">Quoo</string>
 
     <!-- Widget -->
-    <string name="widget_label">Media Widget</string>
+    <string name="widget_label">Quoo</string>
     <string name="widget_description">Home-screen media controls for whatever is playing on your phone.</string>
     <string name="widget_previous">Previous track</string>
     <string name="widget_play">Play</string>
@@ -24,7 +24,7 @@
 
     <!-- Appearance screen (app default and per-widget config) -->
     <string name="appearance_title">Appearance</string>
-    <string name="appearance_config_title">Widget appearance</string>
+    <string name="appearance_config_title">Quoo widget appearance</string>
     <string name="appearance_back">Back</string>
     <string name="appearance_cancel">Cancel</string>
     <string name="appearance_reset">Reset</string>
@@ -84,12 +84,12 @@
     <string name="home_notification_off">Off &#183; allow access to mirror what\'s playing</string>
     <string name="home_add_widget_title">Add the widget to your home screen</string>
     <string name="home_step_1">1. Long-press an empty area of your home screen.</string>
-    <string name="home_step_2">2. Tap Widgets and find Media Widget.</string>
+    <string name="home_step_2">2. Tap Widgets and find Quoo.</string>
     <string name="home_step_3">3. Drag the widget onto your home screen (or use the button below).</string>
     <string name="home_add_widget_button">Add widget to home screen</string>
     <string name="home_add_widget_added">Widget added to your home screen</string>
     <string name="home_pin_unavailable_title">Add the widget from your home screen</string>
-    <string name="home_pin_unavailable_body">The quick-add prompt did not open. You can still add Media Widget manually: long-press an empty area of the home screen, tap Widgets, then choose Media Widget.</string>
+    <string name="home_pin_unavailable_body">The quick-add prompt did not open. You can still add Quoo manually: long-press an empty area of the home screen, tap Widgets, then choose Quoo.</string>
     <string name="home_pin_permission_hint">On Xiaomi / HyperOS, allow \"Home screen shortcuts\" for this app under App info &#8594; Other permissions, then try the button again.</string>
     <string name="home_pin_open_settings">Permissions</string>
     <string name="home_pin_close">Close</string>

@@ -1,4 +1,4 @@
-Media Widget puts a compact, one-row (4×1) media widget on your home screen.
+Quoo puts a compact, one-row (4×1) media widget on your home screen.
 
 It mirrors whatever is currently playing on your phone — the same media
 session that powers the media controls in the notification shade. Any app
@@ -22,11 +22,11 @@ default for new widgets. Existing widgets keep their own look and can be edited
 from the launcher's long-press Edit menu or reset to the app default.
 
 Notification access: Android only lets an app read other players' media
-sessions when the user enables notification access. Media Widget uses this
+sessions when the user enables notification access. Quoo uses this
 access only to show and control the active media session. It does not read
 notification contents, has no network permission, shows no ads and
 contains no tracking or analytics.
 
 The app shell follows the system light or dark theme.
 
-Media Widget is licensed under the GNU General Public License v3.0 or later.
+Quoo is licensed under the GNU General Public License v3.0 or later.

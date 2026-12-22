@@ -392,7 +392,7 @@ def make_contact_sheet(frames, meta, out_path, cell_w=600):
     f_cap = load_font("seguisb.ttf", 16)
     f_meta = load_font("segoeui.ttf", 12)
 
-    d.text((margin, margin - 6), "Media Widget — animated styles showcase: sequence contact sheet", font=f_title, fill=ink)
+    d.text((margin, margin - 6), "Quoo — animated styles showcase: sequence contact sheet", font=f_title, fill=ink)
     d.text((margin, margin + 30),
            "%d styles · %d frames at %d fps · %.1f s seamless loop · %dx%d strip (same footprint as the README hero captures)"
            % (n, meta["frameCount"], meta["fps"], meta["totalMs"] / 1000.0, w, h), font=f_sub, fill=sub)
@@ -452,7 +452,7 @@ def make_background_preview(gif_frames, meta, out_path, bg, caption_color, picks
 # --------------------------------------------------------------------------- #
 
 def main():
-    ap = argparse.ArgumentParser(description="Assemble the Media Widget showcase GIF")
+    ap = argparse.ArgumentParser(description="Assemble the Quoo showcase GIF")
     ap.add_argument("--frames", required=True, help="directory with manifest.json and frame_XXXX.png")
     ap.add_argument("--out", required=True, help="output directory for the GIF/poster (e.g. docs/screenshots)")
     ap.add_argument("--name", required=True, help="output basename, e.g. widget-styles-showcase")
@@ -533,7 +533,7 @@ def main():
         disposal=1,
         transparency=0,
         palette=pal_bytes,
-        comment=("Media Widget styles showcase (%s): %d styles, %.2fs loop; generated from HTML frames by frame-generator.html + capture.mjs + assemble.py"
+        comment=("Quoo styles showcase (%s): %d styles, %.2fs loop; generated from HTML frames by frame-generator.html + capture.mjs + assemble.py"
                  % (variant, len(meta["styles"]), meta["totalMs"] / 1000.0)).encode("utf-8"),
     )
     save_s = time.time() - t3

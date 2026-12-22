@@ -74,11 +74,11 @@
     widget without an entry falls back to the app default.
   - **Per-widget edit**: the add-widget configuration (launcher widget picker or quick-add) and
     the launcher long-press **Edit** action open the same Appearance screen with a compact
-    "Widget appearance" header. It starts pre-filled from the app default for a new widget, or
+    "Quoo widget appearance" header. It starts pre-filled from the app default for a new widget, or
     from the widget's own look when editing. **Use app default** copies the current default into
     the draft/preview; **Done** saves that widget and repaints only it; **Cancel** discards the
     draft (and cancels placement on add). Removing a widget deletes its stored per-widget entry.
-- **App shell**: the top bar is **Media Widget** and the screen shows a live preview of the real
+- **App shell**: the top bar is **Quoo** and the screen shows a live preview of the real
   styled 4×1 widget (same layout, tokens and placeholder states as the home-screen widget, driven
   by the current media session and the current app default). Directly below it is the
   **Appearance** button with a summary such as `Default: Dark · Soft · Violet`, followed by a

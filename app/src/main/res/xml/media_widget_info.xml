@@ -14,5 +14,5 @@
     android:targetCellHeight="1"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen"
-    android:configure="com.mediawidget.app.widget.WidgetConfigActivity"
+    android:configure="com.quoo.app.widget.WidgetConfigActivity"
     android:widgetFeatures="reconfigurable" />
