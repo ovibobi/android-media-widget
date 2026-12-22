@@ -10,8 +10,7 @@ Material Icons
   app/src/main/res/drawable/ic_play.xml,
   app/src/main/res/drawable/ic_pause.xml,
   app/src/main/res/drawable/ic_skip_next.xml,
-  app/src/main/res/drawable/ic_skip_previous.xml, and the music-note path in
-  app/src/main/res/drawable/ic_launcher_foreground.xml
+  app/src/main/res/drawable/ic_skip_previous.xml
 - Copyright Google LLC
 - Licensed under the Apache License, Version 2.0
   (https://www.apache.org/licenses/LICENSE-2.0)

@@ -1,44 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive icon foreground: white music note over a coral-to-violet progress bar. -->
+<!--
+    Adaptive icon foreground: Quoo V3 mark — Coral Soft Q ring and tail (#E5533D)
+    with a dark-ink play triangle (#16161D) on the transparent surroundings.
+    Geometry is the A1 mark on the 108dp adaptive grid, optically centred at
+    (54,54) inside the 66dp safe zone; the play stays filled so the white
+    background layer shows around the whole mark.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Note glyph (Material music_note, scaled into the 72dp safe zone). -->
-    <group
-        android:scaleX="2.5"
-        android:scaleY="2.5"
-        android:translateX="22.5"
-        android:translateY="15">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z" />
-    </group>
-    <!-- Progress bar track. -->
+    <!-- Q ring: circle centred (53,53), r=21, 8.5dp round-capped stroke. -->
     <path
-        android:fillColor="#FF2C323B"
-        android:pathData="M35.25,74H72.75A3.25,3.25 0,0 1,72.75 80.5H35.25A3.25,3.25 0,0 1,35.25 74Z" />
-    <!-- Progress bar fill. -->
-    <path android:pathData="M35.25,74H56.75A3.25,3.25 0,0 1,56.75 80.5H35.25A3.25,3.25 0,0 1,35.25 74Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="60"
-                android:endY="77.25"
-                android:startX="32"
-                android:startY="77.25"
-                android:type="linear">
-                <item
-                    android:color="#FFFF5E62"
-                    android:offset="0.0" />
-                <item
-                    android:color="#FFFF8A5C"
-                    android:offset="0.5" />
-                <item
-                    android:color="#FF7C5CFF"
-                    android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
+        android:fillColor="#00000000"
+        android:pathData="M32,53 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0 Z"
+        android:strokeColor="#FFE5533D"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="8.5" />
+    <!-- Q tail: (67.85,67.85) to (73.93,73.93), 8.5dp round-capped stroke. -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M67.85,67.85 L73.93,73.93"
+        android:strokeColor="#FFE5533D"
+        android:strokeLineCap="round"
+        android:strokeWidth="8.5" />
+    <!-- Play triangle with rounded corners (2dp round join), dark ink fill. -->
+    <path
+        android:fillColor="#FF16161D"
+        android:pathData="M47.33,43 L47.33,63 L64.33,53 Z"
+        android:strokeColor="#FF16161D"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
 </vector>

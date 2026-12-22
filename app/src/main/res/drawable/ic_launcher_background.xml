@@ -1,25 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Adaptive icon background: dark "widget card" with a soft top-left glow (option 1). -->
+<!-- Adaptive icon background: fixed white plate (Quoo V3 light-tile treatment). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:centerX="32.4"
-                android:centerY="16.2"
-                android:gradientRadius="118"
-                android:type="radial">
-                <item
-                    android:color="#FF232830"
-                    android:offset="0.0" />
-                <item
-                    android:color="#FF101317"
-                    android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M0,0h108v108h-108z" />
 </vector>
