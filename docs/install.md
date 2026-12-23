@@ -13,17 +13,18 @@ on Linux/macOS. For example, the v1.0 release APK (published before the Quoo ren
 
 > **Coming from Media Widget v1.3.x?** Media Widget has been renamed to **Quoo** with a new package
 > ID (`com.quoo.app`), so Quoo installs alongside the old app instead of updating it. Remove the old
-> widget, uninstall Media Widget, install Quoo v1.4.0, allow notification access for Quoo, re-add
+> widget, uninstall Media Widget, install Quoo v1.4.0 or later, allow notification access for Quoo, re-add
 > the widget and redo your appearance settings. Settings do not carry over. Both releases are
 > signed with the same release signing key.
 
 Android's Google Play Protect blocks this APK when it is installed from outside the Play Store,
 because Quoo declares the notification-listener service it uses to read media sessions
 ("This app can request access to sensitive data"). The steps below were captured on a Xiaomi 17
-Ultra running Android 17 / HyperOS 4.0.3; labels and menu paths vary by Android version and OEM
+Ultra running Android 17 / HyperOS 4.0.4; labels and menu paths vary by Android version and OEM
 (for example some builds expose an additional **Enhanced fraud protection** toggle under
-**Settings → Security & privacy → Google Play Protect**). The screenshots still show the pre-rename
-app name and the old `media-widget-v1.0.apk` file name; the text below uses the Quoo names.
+**Settings → Security & privacy → Google Play Protect**). The screenshots show Quoo v1.4.0 with
+the current Coral Q icon and `quoo-v1.4.0.apk`; the current release is v1.4.1 and installs the same
+way as `quoo-<version>.apk`.
 
 1. **Open the downloaded APK** in Files / Downloads and tap `quoo-<version>.apk`.
 2. **Allow installs from this source.** Android shows *Permission required* ("your phone currently
@@ -75,7 +76,7 @@ app name and the old `media-widget-v1.0.apk` file name; the text below uses the 
 
 | Step | Screenshot |
 | --- | --- |
-| Step 1 — Tap the downloaded APK in Files | ![Files showing the downloaded Quoo APK in Downloads](install/01-open-apk.png) |
+| Step 1 — Tap the downloaded APK in Files | ![Files Downloads view showing quoo-v1.4.0.apk with the Quoo icon](install/01-open-apk.png) |
 | Step 2 — Android asks for permission to install unknown apps | ![Permission required dialog for File Manager](install/02-permission-required.png) |
 | Step 2 — Allow from this source for File Manager | ![Install unknown apps: Allow from this source for File Manager](install/03-install-unknown-apps.png) |
 | Step 3 — Install this app? | ![Install this app? prompt for Quoo](install/04-install-prompt.png) |
@@ -88,12 +89,13 @@ app name and the old `media-widget-v1.0.apk` file name; the text below uses the 
 | Step 8 — Quoo home before access | ![Quoo home screen with placeholder widget preview and Notification access Off / Allow access](install/11-app.png) |
 | Step 9 — Settings: Notification read, reply and control list | ![Android Settings notification access list with Quoo not allowed](install/12-notification-access-settings.png) |
 | Step 10 — Allow notification access is controlled by restricted setting | ![Quoo notification access page showing Controlled by restricted setting](install/13-restricted-setting-warning.png) |
+| Step 10 — App was denied access dialog | ![App was denied access dialog with Close button](install/13b-app-was-denied-access-dialog.png) |
 | Step 10 — Allow restricted settings in App info | ![Quoo App info with Allow restricted settings off under Advanced settings](install/14-allow-restricted-settings.png) |
-| Step 11 — Allow notification access switch now available | ![Quoo notification access page with Allow notification access off and enabled](install/15-allow-notification-access.png) |
+| Step 11 — Allow notification access switch now available | ![Quoo notification access detail page with Allow notification access off and the four category switches on](install/15-allow-notification-access.png) |
 | Step 11 — HyperOS Danger warning | ![Danger warning for Read and control notifications with acknowledgment checkbox and OK countdown](install/16-hyperos-danger-warning.png) |
 | Step 11 — Tick the acknowledgment and tap OK | ![Danger warning with the acknowledgment checked and OK enabled](install/17-hyperos-danger-confirmed.png) |
 | Step 11 — Notification access granted | ![Quoo notification access page with Allow notification access and all categories on](install/18-notification-access-granted.png) |
-| Step 12 — App after access is granted | ![Quoo home showing live real widget preview, Appearance button with Default summary, Notification access Active and Add the widget card](install/19-app-after-access.png) |
+| Step 12 — App after access is granted | ![Quoo home showing live real widget preview, Appearance row with default summary, Notification access Active and Add the widget card](install/19-app-after-access.png) |
 
 To use the widget: allow notification access from the app's **Notification access** row (or via
 `adb shell cmd notification allow_listener com.quoo.app/com.quoo.app.media.MediaNotificationListener`),
@@ -110,4 +112,4 @@ can be edited from the launcher's long-press **Edit** menu.
 
 | Quick-add fallback on Xiaomi/HyperOS | Appearance & per-widget settings |
 | --- | --- |
-| ![Quick-add fallback dialog with manual launcher-picker steps and a Permissions button](screenshots/quick-add-fallback.jpg) | ![Appearance screen with theme, intensity, background, text and accent options](screenshots/app-appearance-light.jpg) |
+| ![Add the widget from your home screen fallback dialog with manual launcher-picker steps, Close and Permissions buttons](screenshots/quick-add-fallback.jpg) | ![Appearance screen with Randomise appearance, theme, intensity, background, text and accent options](screenshots/app-appearance-light.jpg) |

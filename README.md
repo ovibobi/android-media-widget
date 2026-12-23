@@ -1,3 +1,7 @@
+<div align="center">
+  <img src="docs/screenshots/quoo-icon.png" alt="Quoo app icon — coral Q with a play button on white" width="112" height="112">
+</div>
+
 # Quoo
 
 **Your media controls, on the home screen.** A one-row (4×1) Android media widget for any player — themed, live and private by design.
@@ -62,9 +66,9 @@ Real captures from the app, dark and light:
 
 | App home — dark | App home — light | Appearance — dark |
 | :---: | :---: | :---: |
-| ![App home in dark theme with the live widget preview, Appearance default summary, Notification access Active and Add-widget card](docs/screenshots/app-home-dark.jpg) | ![App home in light theme with the live widget preview, Appearance default summary and Add-widget card](docs/screenshots/app-home-light.jpg) | ![Appearance screen in dark theme with sticky preview, theme and intensity selectors and accent swatches](docs/screenshots/app-appearance-dark.jpg) |
+| ![Quoo app home in dark theme with the live widget preview, Appearance default summary (Default: Dark · Soft · Violet), Notification access Active and Add the widget card](docs/screenshots/app-home-dark.jpg) | ![Quoo app home in light theme with the live widget preview, Appearance default summary (Default: Light · Soft · Violet), Notification access Active and Add the widget card](docs/screenshots/app-home-light.jpg) | ![Appearance screen in dark theme with preview, Randomise appearance, theme, color intensity, background, text color and accent swatches](docs/screenshots/app-appearance-dark.jpg) |
 | **Appearance — light** | **Per-widget config** | **Text contrast guard** |
-| ![Appearance screen in light theme with sticky preview and compact selectors](docs/screenshots/app-appearance-light.jpg) | ![Per-widget appearance config with Use app default, Done and Cancel](docs/screenshots/app-widget-config.jpg) | ![Custom text color showing a low-contrast warning with the Use Auto text action](docs/screenshots/app-contrast-guard.jpg) |
+| ![Appearance screen with Theme Light selected, light preview card, Randomise appearance and accent swatches](docs/screenshots/app-appearance-light.jpg) | ![Quoo widget appearance per-widget sheet (This widget only · 4x1) with Use app default, Randomise appearance and Done](docs/screenshots/app-widget-config.jpg) | ![Custom text color (Hue 220°, Lightness 35°) showing a Very low contrast · 2.2:1 warning with the Use Auto text action](docs/screenshots/app-contrast-guard.jpg) |
 
 ## 🚀 Quick start
 
@@ -127,7 +131,7 @@ This is normal for APKs installed from a browser/file manager that request notif
 5. Turn on **Allow notification access** (on HyperOS, tick the **Danger** acknowledgment and wait for **OK**).
 6. Turn Play Protect scanning back on afterwards.
 
-Labels vary by Android version and OEM; the guide was captured on a Xiaomi 17 Ultra with Android 17 / HyperOS 4.0.3. Only do this for an app/source you trust.
+Labels vary by Android version and OEM; the guide was captured on a Xiaomi 17 Ultra with Android 17 / HyperOS 4.0.4. Only do this for an app/source you trust.
 
 ### Why isn't it on F-Droid yet?
 
