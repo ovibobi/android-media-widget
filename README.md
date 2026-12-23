@@ -1,8 +1,4 @@
-<div align="center">
-  <img src="docs/screenshots/quoo-icon.png" alt="Quoo app icon — coral Q with a play button on white" width="112" height="112">
-</div>
-
-# Quoo
+<h1 align="center"><img src="docs/screenshots/quoo-icon.png" alt="Quoo app icon — coral Q with a play button on white" width="112" height="112" align="absmiddle"> Quoo</h1>
 
 **Your media controls, on the home screen.** A one-row (4×1) Android media widget for any player — themed, live and private by design.
 
@@ -15,6 +11,12 @@
 [![Install guide](https://img.shields.io/badge/Install_guide-docs-0EA5E9?style=for-the-badge&logo=bookstack&logoColor=white)](docs/install.md)
 [![Documentation](https://img.shields.io/badge/Documentation-docs-64748B?style=for-the-badge&logo=github&logoColor=white)](#-documentation)
 
+<div align="center">
+  <img src="docs/screenshots/widget-styles-showcase-stage.gif" alt="Animated preview of Quoo style combinations (8 looks)" width="900">
+  <br>
+  <sub><b>Animated style showcase</b> — eight looks cycling in a 14-second loop</sub>
+</div>
+
 > **Renamed to Quoo in v1.4.0.** Media Widget is now **Quoo**, with the new package ID
 > `com.quoo.app`. Because the package ID changed, Quoo installs alongside the old app instead of
 > updating it: if you sideloaded Media Widget v1.3.x, remove the old widget, uninstall Media
@@ -23,12 +25,6 @@
 > signing key.
 
 ## ✨ Widget styles
-
-<div align="center">
-  <img src="docs/screenshots/widget-styles-showcase-stage.gif" alt="Animated preview of Quoo style combinations (8 looks)" width="900">
-  <br>
-  <sub><b>Animated style showcase</b> — eight looks cycling in a 14-second loop</sub>
-</div>
 
 **Now playing** — album art, playing-app badge, title / artist, previous / play-pause / next, elapsed / duration and live progress in one 4×1 row. Four real phone captures below show the theme, intensity, background, text-color and accent range:
 
