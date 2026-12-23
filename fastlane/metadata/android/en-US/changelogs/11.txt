@@ -1,0 +1,3 @@
+Quoo 1.4.1
+
+- Brand-new launcher icon: a coral Q with a play button on a white background, with a matching themed-icon layer for Android themed icons.
